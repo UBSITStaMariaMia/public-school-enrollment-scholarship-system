@@ -1,10 +1,13 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_role('Teacher');
+require_once __DIR__ . '/../includes/teacher_roster.php';
 
 $pageTitle = 'My Assigned Sections';
+$rosterSql = teacher_roster_membership_sql();
 $query = $pdo->prepare("SELECT s.section_id, s.section_name, g.grade_level, y.school_year,
-        (SELECT COUNT(*) FROM students st WHERE st.current_section_id = s.section_id) AS student_count
+        (SELECT COUNT(*) FROM ($rosterSql) roster
+         WHERE roster.section_id = s.section_id AND roster.school_year_id = y.school_year_id) AS student_count
     FROM teacher_section_assignments a
     JOIN sections s ON s.section_id = a.section_id AND s.school_year_id = a.school_year_id
     JOIN grade_levels g ON g.grade_level_id = s.grade_level_id
