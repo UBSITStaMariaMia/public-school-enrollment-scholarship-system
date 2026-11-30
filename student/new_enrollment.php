@@ -25,6 +25,7 @@ if (!$student) {
 }
 
 $studentId = (int) $student['student_id'];
+$studentLrn = (string) ($student['lrn'] ?? '');
 
 /* Get active school year */
 $yearQuery = $pdo->query(
@@ -76,7 +77,6 @@ $requiredDocuments = [
 
 /* Form values */
 $values = [
-    'lrn' => $student['lrn'] ?? '',
     'enrollment_type' => '',
     'requested_grade_level_id' => '',
     'scholarship' => 'No',
@@ -87,7 +87,7 @@ $values = [
 /* Handle form submission */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    foreach (['lrn', 'enrollment_type', 'requested_grade_level_id', 'scholarship', 'program_id'] as $field) {
+    foreach (['enrollment_type', 'requested_grade_level_id', 'scholarship', 'program_id'] as $field) {
         $values[$field] = trim($_POST[$field] ?? '');
     }
 
@@ -102,8 +102,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* Validate LRN */
-    if ($values['lrn'] === '' || strlen($values['lrn']) > 20) {
-        $errors[] = 'Enter a valid LRN.';
+    if (!preg_match('/^[0-9]{12}$/D', $studentLrn)) {
+        $errors[] = 'Your student record needs a valid 12-digit LRN. Please contact the Registrar before submitting.';
     }
 
     /* Validate enrollment type */
@@ -221,7 +221,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $applicationInsert->execute([
                 'student_id' => $studentId,
                 'school_year_id' => $schoolYear['school_year_id'],
-                'lrn' => $values['lrn'],
+                'lrn' => $studentLrn,
                 'enrollment_type' => $values['enrollment_type'],
                 'grade_level_id' => $values['requested_grade_level_id'],
                 'application_status' => 'Pending Review'
@@ -366,9 +366,9 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <label>
-            <span><span class="student-required" aria-hidden="true">*</span> Learner Reference Number (LRN)</span>
-            <input type="text" name="lrn" maxlength="20"
-                value="<?= e($values['lrn']) ?>" required>
+            <span>Learner Reference Number (LRN)</span>
+            <input type="text" value="<?= e($studentLrn) ?>" readonly>
+            <small>From your student record. Contact the Registrar if your LRN is missing or incorrect.</small>
         </label>
 
         <label>
