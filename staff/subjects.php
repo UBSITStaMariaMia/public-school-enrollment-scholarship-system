@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('System Administrator', 'Teacher');
+require_once __DIR__ . '/../includes/teacher_roster.php';
 
 $pageTitle = 'Subject Management';
 $user = current_user();
@@ -19,15 +20,18 @@ $activeSchoolYear = $pdo->query(
      LIMIT 1"
 )->fetch();
 
-$assignmentSql = '';
+$studentSource = 'students s';
+$studentGradeColumn = 's.current_grade_level_id';
+$assignmentSql = '1 = 1';
 $assignmentParams = [];
 if ($user['role_name'] === 'Teacher') {
-    $assignmentSql = " AND EXISTS (
-        SELECT 1 FROM teacher_section_assignments a
-        JOIN sections sec ON sec.section_id = a.section_id AND sec.school_year_id = a.school_year_id
-        WHERE a.section_id = s.current_section_id AND a.teacher_user_id = :teacher
-            AND a.school_year_id = :assignment_year
-    )";
+    $rosterSql = teacher_roster_membership_sql();
+    $studentSource = "($rosterSql) roster
+        INNER JOIN students s ON s.student_id = roster.student_id
+        INNER JOIN sections sec ON sec.section_id = roster.section_id AND sec.school_year_id = roster.school_year_id
+        INNER JOIN teacher_section_assignments a ON a.section_id = sec.section_id AND a.school_year_id = sec.school_year_id";
+    $studentGradeColumn = 'sec.grade_level_id';
+    $assignmentSql = 'a.teacher_user_id = :teacher AND a.school_year_id = :assignment_year';
     $assignmentParams = [
         'teacher' => $user['user_id'],
         'assignment_year' => $activeSchoolYear['school_year_id'] ?? 0,
@@ -42,10 +46,10 @@ $studentList = $pdo->prepare(
         s.middle_name,
         s.last_name,
         g.grade_level
-     FROM students s
+     FROM $studentSource
      INNER JOIN grade_levels g
-        ON s.current_grade_level_id = g.grade_level_id
-     WHERE 1 = 1" . $assignmentSql . " ORDER BY s.last_name, s.first_name"
+        ON $studentGradeColumn = g.grade_level_id
+     WHERE $assignmentSql ORDER BY s.last_name, s.first_name"
 );
 $studentList->execute($assignmentParams);
 $students = $studentList->fetchAll();
@@ -72,9 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
         $studentCheck = $pdo->prepare(
-            "SELECT s.student_id, s.current_grade_level_id
-             FROM students s
-             WHERE s.student_id = :student_id" . $assignmentSql
+            "SELECT s.student_id, $studentGradeColumn AS current_grade_level_id
+             FROM $studentSource
+             WHERE s.student_id = :student_id AND $assignmentSql"
         );
 
         $studentCheck->execute($assignmentParams + [
@@ -274,12 +278,12 @@ if ($selectedStudentId) {
             s.first_name,
             s.middle_name,
             s.last_name,
-            s.current_grade_level_id,
+            $studentGradeColumn AS current_grade_level_id,
             g.grade_level
-         FROM students s
+         FROM $studentSource
          LEFT JOIN grade_levels g
-            ON s.current_grade_level_id = g.grade_level_id
-         WHERE s.student_id = :student_id" . $assignmentSql
+            ON $studentGradeColumn = g.grade_level_id
+         WHERE s.student_id = :student_id AND $assignmentSql"
     );
 
     $studentQuery->execute($assignmentParams + [

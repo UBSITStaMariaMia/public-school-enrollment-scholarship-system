@@ -3,11 +3,13 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('System Administrator', 'Teacher');
+require_once __DIR__ . '/../includes/teacher_roster.php';
 
 $pageTitle = 'Student Records Management';
 
 $user = current_user();
 $isAdmin = $user['role_name'] === 'System Administrator';
+$rosterSql = teacher_roster_membership_sql();
 $recordsPath = $isAdmin ? '/staff/student_records.php' : '/teacher/student_records.php';
 $sectionFilter = $isAdmin ? 0 : (int) filter_var($_GET['section'] ?? 0, FILTER_VALIDATE_INT);
 $sectionQuery = $sectionFilter > 0 ? 'section=' . $sectionFilter . '&' : '';
@@ -50,7 +52,8 @@ $getAccessibleStudent = function (int $studentId) use (
     $user,
     $isAdmin,
     $activeSchoolYear,
-    $sectionFilter
+    $sectionFilter,
+    $rosterSql
 ): ?array {
     if (!$activeSchoolYear) {
         return null;
@@ -65,6 +68,7 @@ $getAccessibleStudent = function (int $studentId) use (
                 s.middle_name,
                 s.last_name,
                 s.current_section_id,
+                s.current_grade_level_id,
                 g.grade_level,
                 sec.section_name
              FROM students s
@@ -87,28 +91,28 @@ $getAccessibleStudent = function (int $studentId) use (
                 s.first_name,
                 s.middle_name,
                 s.last_name,
-                s.current_section_id,
+                sec.section_id AS current_section_id,
+                sec.grade_level_id AS current_grade_level_id,
                 g.grade_level,
                 sec.section_name
-             FROM students s
+             FROM ($rosterSql) roster
+             INNER JOIN students s ON s.student_id = roster.student_id
              INNER JOIN sections sec
-                ON sec.section_id = s.current_section_id
+                ON sec.section_id = roster.section_id AND sec.school_year_id = roster.school_year_id
              INNER JOIN teacher_section_assignments tsa
-                ON tsa.section_id = sec.section_id
+                ON tsa.section_id = sec.section_id AND tsa.school_year_id = sec.school_year_id
              INNER JOIN grade_levels g
-                ON g.grade_level_id = s.current_grade_level_id
+                ON g.grade_level_id = sec.grade_level_id
              WHERE s.student_id = :student_id
              AND tsa.teacher_user_id = :teacher_user_id
              AND tsa.school_year_id = :school_year_id
-             AND sec.school_year_id = :section_year_id
              LIMIT 1"
         );
 
         $query->execute([
             'student_id' => $studentId,
             'teacher_user_id' => $user['user_id'],
-            'school_year_id' => $activeSchoolYear['school_year_id'],
-            'section_year_id' => $activeSchoolYear['school_year_id']
+            'school_year_id' => $activeSchoolYear['school_year_id']
         ]);
     }
 
@@ -156,26 +160,25 @@ if ($activeSchoolYear) {
                 s.first_name,
                 s.middle_name,
                 s.last_name,
-                s.current_section_id,
+                sec.section_id AS current_section_id,
                 g.grade_level,
                 sec.section_name
-             FROM students s
+             FROM ($rosterSql) roster
+             INNER JOIN students s ON s.student_id = roster.student_id
              INNER JOIN sections sec
-                ON sec.section_id = s.current_section_id
+                ON sec.section_id = roster.section_id AND sec.school_year_id = roster.school_year_id
              INNER JOIN teacher_section_assignments tsa
-                ON tsa.section_id = sec.section_id
+                ON tsa.section_id = sec.section_id AND tsa.school_year_id = sec.school_year_id
              INNER JOIN grade_levels g
-                ON g.grade_level_id = s.current_grade_level_id
+                ON g.grade_level_id = sec.grade_level_id
              WHERE tsa.teacher_user_id = :teacher_user_id
              AND tsa.school_year_id = :school_year_id
-             AND sec.school_year_id = :section_year_id
              ORDER BY s.last_name, s.first_name"
         );
 
         $studentQuery->execute([
             'teacher_user_id' => $user['user_id'],
-            'school_year_id' => $activeSchoolYear['school_year_id'],
-            'section_year_id' => $activeSchoolYear['school_year_id']
+            'school_year_id' => $activeSchoolYear['school_year_id']
         ]);
     }
 
@@ -238,11 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      AND sse.subject_id = :subject_id
                      AND sse.school_year_id = :school_year_id
                      AND sse.enrollment_status = 'Enrolled'
-                     AND sub.grade_level_id = (
-                         SELECT current_grade_level_id
-                         FROM students
-                         WHERE student_id = :grade_student_id
-                     )
+                     AND sub.grade_level_id = :grade_level_id
                      LIMIT 1"
                 );
 
@@ -250,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'student_id' => $postedStudentId,
                     'subject_id' => $subjectId,
                     'school_year_id' => $activeSchoolYear['school_year_id'],
-                    'grade_student_id' => $postedStudentId
+                    'grade_level_id' => $studentForAction['current_grade_level_id']
                 ]);
 
                 if (!$subjectCheck->fetch()) {
@@ -660,7 +659,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <div class="form-actions">
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="button button-primary">
                 View Student Records
             </button>
         </div>
