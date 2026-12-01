@@ -19,6 +19,7 @@ $sections = $query->fetchAll();
 
 require __DIR__ . '/../includes/header.php';
 ?>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/teacher_roster.css">
 <section class="form-card">
     <h1>My Assigned Sections</h1>
     <?php if (!$sections): ?>
@@ -42,7 +43,8 @@ require __DIR__ . '/../includes/header.php';
                             <td><?= e((string) $section['grade_level']) ?></td>
                             <td><?= e($section['school_year']) ?></td>
                             <td><?= (int) $section['student_count'] ?></td>
-                            <td><a class="button button-outline" href="<?= BASE_URL ?>/teacher/student_records.php?section=<?= (int) $section['section_id'] ?>">View roster</a></td>
+                            <td><a class="button button-outline" data-teacher-roster
+                                   href="<?= BASE_URL ?>/teacher/class_roster.php?section=<?= (int) $section['section_id'] ?>">View roster</a></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -50,4 +52,23 @@ require __DIR__ . '/../includes/header.php';
         </div>
     <?php endif; ?>
 </section>
+<?php if ($sections): ?>
+    <dialog id="teacher-roster-dialog" aria-labelledby="teacher-roster-title">
+        <div class="teacher-roster-toolbar">
+            <h2 id="teacher-roster-title">Class Roster</h2>
+            <div class="teacher-roster-tools">
+                <button type="button" class="button button-primary" data-roster-print disabled>Print / Save as PDF</button>
+                <div class="teacher-roster-zoom" role="group" aria-label="Zoom">
+                    <button type="button" class="button button-outline" data-roster-zoom-out aria-label="Zoom out" disabled>−</button>
+                    <output aria-live="polite" aria-label="Zoom level">100%</output>
+                    <button type="button" class="button button-outline" data-roster-zoom-in aria-label="Zoom in" disabled>+</button>
+                </div>
+            </div>
+            <button type="button" class="button button-outline" data-roster-close autofocus>Close</button>
+        </div>
+        <p class="teacher-roster-loading" role="status" hidden>Loading roster…</p>
+        <iframe title="Class Roster document" hidden></iframe>
+    </dialog>
+    <script src="<?= BASE_URL ?>/assets/js/teacher_roster.js" defer></script>
+<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
