@@ -3,11 +3,16 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('System Administrator', 'Teacher');
+require_once __DIR__ . '/../includes/teacher_roster.php';
 
 $pageTitle = 'Student Records Management';
 
 $user = current_user();
 $isAdmin = $user['role_name'] === 'System Administrator';
+$rosterSql = teacher_roster_membership_sql();
+$recordsPath = $isAdmin ? '/staff/student_records.php' : '/teacher/student_records.php';
+$sectionFilter = $isAdmin ? 0 : (int) filter_var($_GET['section'] ?? 0, FILTER_VALIDATE_INT);
+$sectionQuery = $sectionFilter > 0 ? 'section=' . $sectionFilter . '&' : '';
 
 $success = $_SESSION['records_success'] ?? '';
 unset($_SESSION['records_success']);
@@ -34,11 +39,7 @@ $activeSchoolYear = $pdo->query(
      LIMIT 1"
 )->fetch();
 
-$selectedStudentId = filter_input(
-    INPUT_GET,
-    'student_id',
-    FILTER_VALIDATE_INT
-);
+$selectedStudentId = filter_var($_GET['student_id'] ?? null, FILTER_VALIDATE_INT);
 
 /*
 |--------------------------------------------------------------------------
@@ -50,7 +51,9 @@ $getAccessibleStudent = function (int $studentId) use (
     $pdo,
     $user,
     $isAdmin,
-    $activeSchoolYear
+    $activeSchoolYear,
+    $sectionFilter,
+    $rosterSql
 ): ?array {
     if (!$activeSchoolYear) {
         return null;
@@ -65,6 +68,7 @@ $getAccessibleStudent = function (int $studentId) use (
                 s.middle_name,
                 s.last_name,
                 s.current_section_id,
+                s.current_grade_level_id,
                 g.grade_level,
                 sec.section_name
              FROM students s
@@ -87,34 +91,38 @@ $getAccessibleStudent = function (int $studentId) use (
                 s.first_name,
                 s.middle_name,
                 s.last_name,
-                s.current_section_id,
+                sec.section_id AS current_section_id,
+                sec.grade_level_id AS current_grade_level_id,
                 g.grade_level,
                 sec.section_name
-             FROM students s
+             FROM ($rosterSql) roster
+             INNER JOIN students s ON s.student_id = roster.student_id
              INNER JOIN sections sec
-                ON sec.section_id = s.current_section_id
+                ON sec.section_id = roster.section_id AND sec.school_year_id = roster.school_year_id
              INNER JOIN teacher_section_assignments tsa
-                ON tsa.section_id = sec.section_id
+                ON tsa.section_id = sec.section_id AND tsa.school_year_id = sec.school_year_id
              INNER JOIN grade_levels g
-                ON g.grade_level_id = s.current_grade_level_id
+                ON g.grade_level_id = sec.grade_level_id
              WHERE s.student_id = :student_id
              AND tsa.teacher_user_id = :teacher_user_id
              AND tsa.school_year_id = :school_year_id
-             AND sec.school_year_id = :section_year_id
              LIMIT 1"
         );
 
         $query->execute([
             'student_id' => $studentId,
             'teacher_user_id' => $user['user_id'],
-            'school_year_id' => $activeSchoolYear['school_year_id'],
-            'section_year_id' => $activeSchoolYear['school_year_id']
+            'school_year_id' => $activeSchoolYear['school_year_id']
         ]);
     }
 
     $student = $query->fetch();
 
-    return $student ?: null;
+    if (!$student || ($sectionFilter > 0 && (int) $student['current_section_id'] !== $sectionFilter)) {
+        return null;
+    }
+
+    return $student;
 };
 
 /*
@@ -133,6 +141,7 @@ if ($activeSchoolYear) {
                 s.first_name,
                 s.middle_name,
                 s.last_name,
+                s.current_section_id,
                 g.grade_level,
                 sec.section_name
              FROM students s
@@ -151,29 +160,32 @@ if ($activeSchoolYear) {
                 s.first_name,
                 s.middle_name,
                 s.last_name,
+                sec.section_id AS current_section_id,
                 g.grade_level,
                 sec.section_name
-             FROM students s
+             FROM ($rosterSql) roster
+             INNER JOIN students s ON s.student_id = roster.student_id
              INNER JOIN sections sec
-                ON sec.section_id = s.current_section_id
+                ON sec.section_id = roster.section_id AND sec.school_year_id = roster.school_year_id
              INNER JOIN teacher_section_assignments tsa
-                ON tsa.section_id = sec.section_id
+                ON tsa.section_id = sec.section_id AND tsa.school_year_id = sec.school_year_id
              INNER JOIN grade_levels g
-                ON g.grade_level_id = s.current_grade_level_id
+                ON g.grade_level_id = sec.grade_level_id
              WHERE tsa.teacher_user_id = :teacher_user_id
              AND tsa.school_year_id = :school_year_id
-             AND sec.school_year_id = :section_year_id
              ORDER BY s.last_name, s.first_name"
         );
 
         $studentQuery->execute([
             'teacher_user_id' => $user['user_id'],
-            'school_year_id' => $activeSchoolYear['school_year_id'],
-            'section_year_id' => $activeSchoolYear['school_year_id']
+            'school_year_id' => $activeSchoolYear['school_year_id']
         ]);
     }
 
     $students = $studentQuery->fetchAll();
+    if ($sectionFilter > 0) {
+        $students = array_values(array_filter($students, static fn (array $student): bool => (int) $student['current_section_id'] === $sectionFilter));
+    }
 }
 
 /*
@@ -229,11 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      AND sse.subject_id = :subject_id
                      AND sse.school_year_id = :school_year_id
                      AND sse.enrollment_status = 'Enrolled'
-                     AND sub.grade_level_id = (
-                         SELECT current_grade_level_id
-                         FROM students
-                         WHERE student_id = :grade_student_id
-                     )
+                     AND sub.grade_level_id = :grade_level_id
                      LIMIT 1"
                 );
 
@@ -241,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'student_id' => $postedStudentId,
                     'subject_id' => $subjectId,
                     'school_year_id' => $activeSchoolYear['school_year_id'],
-                    'grade_student_id' => $postedStudentId
+                    'grade_level_id' => $studentForAction['current_grade_level_id']
                 ]);
 
                 if (!$subjectCheck->fetch()) {
@@ -350,7 +358,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $_SESSION['records_success'] = 'Grade saved successfully.';
 
-                    redirect('/staff/student_records.php?student_id=' . $postedStudentId);
+                    redirect($recordsPath . '?' . $sectionQuery . 'student_id=' . $postedStudentId);
 
                 } elseif ($action === 'save_attendance') {
                     $attendanceDate = $_POST['attendance_date'] ?? '';
@@ -447,7 +455,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $_SESSION['records_success'] = 'Attendance saved successfully.';
 
-                    redirect('/staff/student_records.php?student_id=' . $postedStudentId);
+                    redirect($recordsPath . '?' . $sectionQuery . 'student_id=' . $postedStudentId);
 
                 } else {
                     throw new RuntimeException('Invalid action.');
@@ -566,13 +574,13 @@ if ($selectedStudentId && $activeSchoolYear) {
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<?php if ($sectionFilter > 0): ?>
+    <div class="portal-back-row">
+        <a class="portal-back-link" href="<?= BASE_URL ?>/teacher/my_sections.php">Back to assigned sections</a>
+    </div>
+<?php endif; ?>
 <section class="form-card">
-    <p class="eyebrow">Staff workspace</p>
-    <h1>Student Records Management</h1>
-
-    <p>
-        Manage student grades and attendance for the active school year.
-    </p>
+    <h1><?= $sectionFilter > 0 ? 'Class Roster' : ($isAdmin ? 'Student Records Management' : 'Grades and Attendance') ?></h1>
 
     <?php if ($activeSchoolYear): ?>
         <p>
@@ -586,11 +594,11 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <?php if ($success): ?>
-        <p class="alert alert-success"><?= e($success) ?></p>
+        <p class="alert alert-success" role="status"><?= e($success) ?></p>
     <?php endif; ?>
 
     <?php if ($error): ?>
-        <p class="alert alert-error"><?= e($error) ?></p>
+        <p class="alert alert-error" role="alert"><?= e($error) ?></p>
     <?php endif; ?>
 
     <?php if (!$isAdmin): ?>
@@ -603,6 +611,33 @@ require_once __DIR__ . '/../includes/header.php';
         </p>
     <?php endif; ?>
 
+    <?php if (!$students): ?>
+        <p>No students are available in this view.</p>
+    <?php elseif ($sectionFilter > 0): ?>
+        <h2><?= e($students[0]['section_name']) ?></h2>
+        <div class="table-responsive">
+            <table class="portal-row-table" aria-label="Class roster">
+                <thead>
+                    <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($students as $student): ?>
+                        <tr>
+                            <td><?= e($student['last_name'] . ', ' . trim($student['first_name'] . ' ' . ($student['middle_name'] ?? ''))) ?></td>
+                            <td>
+                                <a class="button button-outline" href="?section=<?= $sectionFilter ?>&amp;student_id=<?= (int) $student['student_id'] ?>#student-record">
+                                    View grades and attendance
+                                </a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php else: ?>
     <form method="GET">
         <div class="form-group">
             <label for="student_id">Select Student</label>
@@ -624,16 +659,17 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <div class="form-actions">
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="button button-primary">
                 View Student Records
             </button>
         </div>
     </form>
+    <?php endif; ?>
 </section>
 
 <?php if ($selectedStudent): ?>
 
-    <section class="form-card">
+    <section class="form-card" id="student-record">
         <h2>Student Information</h2>
 
         <div class="form-grid">

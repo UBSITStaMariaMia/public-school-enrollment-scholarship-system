@@ -76,16 +76,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<section class="form-card form-card-wide scholarship-program-card">
+<div class="portal-back-row">
     <a
-        href="<?= BASE_URL ?>/scholarship_coordinator/scholarship_programs.php"
-        class="button button-outline scholarship-back-button"
+    href="<?= BASE_URL ?>/scholarship_coordinator/scholarship_programs.php"
+    class="portal-back-link"
     >
-        &larr; Back to Scholarship Programs
+    Back to Scholarship Programs
     </a>
+</div>
+<section class="form-card form-card-wide scholarship-program-card">
 
     <h1>Add Scholarship Program</h1>
-    <p class="muted">Enter the details of the new special program.</p>
 
     <?php if ($error): ?>
         <p class="error-message"><?= e($error) ?></p>
@@ -94,8 +95,9 @@ require_once __DIR__ . '/../includes/header.php';
     <form method="post" class="scholarship-program-form">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
 
+        <p class="muted"><span class="student-required" aria-hidden="true">*</span> Required fields</p>
         <label>
-            Program name
+            <span><span class="student-required" aria-hidden="true">*</span> Program name</span>
             <input
                 type="text"
                 name="program_name"

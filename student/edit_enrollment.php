@@ -20,9 +20,9 @@ $allowedTypes = [
     'Transferee'
 ];
 
-/* Get the student's ID */
+/* Get the student's ID and registered LRN */
 $studentQuery = $pdo->prepare(
-    'SELECT student_id
+    'SELECT student_id, lrn
      FROM students
      WHERE user_id = :user_id
      LIMIT 1'
@@ -37,6 +37,7 @@ if (!$student) {
 }
 
 $studentId = (int) $student['student_id'];
+$studentLrn = (string) ($student['lrn'] ?? '');
 
 /* Get the application ID */
 $applicationId = (int) (
@@ -55,7 +56,6 @@ $applicationQuery = $pdo->prepare(
         ea.application_id,
         ea.student_id,
         ea.school_year_id,
-        ea.lrn,
         ea.enrollment_type,
         ea.requested_grade_level_id,
         ea.application_status,
@@ -111,7 +111,6 @@ foreach ($documentQuery->fetchAll() as $document) {
 
 /* Initial form values */
 $values = [
-    'lrn' => $application['lrn'] ?? '',
     'enrollment_type' => $application['enrollment_type'],
     'requested_grade_level_id' => (string) $application['requested_grade_level_id'],
     'available_documents' => []
@@ -131,7 +130,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'This application can no longer be edited.';
     }
 
-    $values['lrn'] = trim($_POST['lrn'] ?? '');
     $values['enrollment_type'] = trim($_POST['enrollment_type'] ?? '');
     $values['requested_grade_level_id'] = trim(
         $_POST['requested_grade_level_id'] ?? ''
@@ -151,8 +149,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* Validate LRN */
-    if ($values['lrn'] === '' || strlen($values['lrn']) > 20) {
-        $errors[] = 'Enter a valid LRN.';
+    if (!preg_match('/^[0-9]{12}$/D', $studentLrn)) {
+        $errors[] = 'Your student record needs a valid 12-digit LRN. Please contact the Registrar before saving.';
     }
 
     /* Validate enrollment type */
@@ -161,17 +159,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* Validate grade level */
-    $validGrade = false;
+    $selectedGrade = null;
 
     foreach ($gradeLevels as $grade) {
         if ((string) $grade['grade_level_id'] === $values['requested_grade_level_id']) {
-            $validGrade = true;
+            $selectedGrade = $grade;
             break;
         }
     }
 
-    if (!$validGrade) {
+    if (!$selectedGrade) {
         $errors[] = 'Select a valid grade level.';
+    } elseif ($values['enrollment_type'] === 'Incoming Grade 7' && (int) $selectedGrade['grade_level'] !== 7) {
+        $errors[] = 'Incoming Grade 7 applications must request Grade 7.';
     }
 
     /* Validate selected supporting document checkboxes */
@@ -203,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             $updateApplication->execute([
-                'lrn' => $values['lrn'],
+                'lrn' => $studentLrn,
                 'enrollment_type' => $values['enrollment_type'],
                 'grade_level_id' => $values['requested_grade_level_id'],
                 'application_id' => $applicationId,
@@ -340,9 +340,14 @@ require_once __DIR__ . '/../includes/header.php';
 
 
 
+<div class="portal-back-row">
+    <a href="<?= BASE_URL ?>/student/my_applications.php"
+    class="portal-back-link">
+    Back to My Applications
+    </a>
+</div>
 <section class="form-card form-card-wide">
 
-    <p class="eyebrow">Student Services</p>
     <h1>Edit Enrollment Application</h1>
 
     <p class="muted">
@@ -365,10 +370,6 @@ require_once __DIR__ . '/../includes/header.php';
             <?= e($application['application_status']) ?>.
         </div>
 
-        <a href="<?= BASE_URL ?>/student/my_applications.php"
-           class="button button-primary">
-            Back to My Applications
-        </a>
 
     <?php else: ?>
 
@@ -391,12 +392,9 @@ require_once __DIR__ . '/../includes/header.php';
             <h2>1. Enrollment Information</h2>
 
             <label>
-                Learner Reference Number (LRN)
-                <input type="text"
-                       name="lrn"
-                       maxlength="20"
-                       value="<?= e($values['lrn']) ?>"
-                       required>
+                <span>Learner Reference Number (LRN)</span>
+                <input type="text" value="<?= e($studentLrn) ?>" readonly>
+                <small>From your student record. Contact the Registrar if your LRN is missing or incorrect.</small>
             </label>
 
             <label>
@@ -407,7 +405,7 @@ require_once __DIR__ . '/../includes/header.php';
             </label>
 
             <label>
-                Enrollment Type
+                <span><span class="student-required" aria-hidden="true">*</span> Enrollment Type</span>
 
                 <select name="enrollment_type" required>
                     <option value="">Select enrollment type</option>
@@ -423,13 +421,13 @@ require_once __DIR__ . '/../includes/header.php';
             </label>
 
             <label>
-                Requested Grade Level
+                <span><span class="student-required" aria-hidden="true">*</span> Requested Grade Level</span>
 
                 <select name="requested_grade_level_id" required>
                     <option value="">Select grade level</option>
 
                     <?php foreach ($gradeLevels as $grade): ?>
-                        <option value="<?= (int) $grade['grade_level_id'] ?>"
+                        <option data-grade-level="<?= e($grade['grade_level']) ?>" value="<?= (int) $grade['grade_level_id'] ?>"
                             <?= $values['requested_grade_level_id'] === (string) $grade['grade_level_id'] ? 'selected' : '' ?>>
                             Grade <?= e($grade['grade_level']) ?>
                         </option>
@@ -482,4 +480,5 @@ require_once __DIR__ . '/../includes/header.php';
 
 
 
+<?php require __DIR__ . '/../includes/enrollment_grade_selection.php'; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

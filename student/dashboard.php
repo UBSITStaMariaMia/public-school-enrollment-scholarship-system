@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
 
@@ -63,64 +62,10 @@ if ($student) {
 
 $pageTitle = 'Student Dashboard';
 
+$dashboardHeading = 'Welcome, ' . $studentName;
+
 require_once __DIR__ . '/../includes/header.php';
-?>
-
-<section class="welcome-banner">
-
-    <p class="eyebrow">Student Portal</p>
-
-    <h1>Welcome, <?= e($studentName) ?></h1>
-
-    <p>
-        Manage your enrollment, review your applications,
-        and maintain your student information.
-    </p>
-
-</section>
-
-<section class="dashboard-grid" aria-label="Student portal services">
-
-    <a
-        class="dashboard-card"
-        href="<?= BASE_URL ?>/student/new_enrollment.php"
-    >
-        <span class="card-kicker">01</span>
-        <h2>New Enrollment</h2>
-        <p>Submit your enrollment details and required documents.</p>
-        <span class="dashboard-card-action">Go to Enrollment <span aria-hidden="true">&rarr;</span></span>
-    </a>
-
-    <a
-        class="dashboard-card"
-        href="<?= BASE_URL ?>/student/scholarship_application.php"
-    >
-        <span class="card-kicker">02</span>
-        <h2>Scholarship Application</h2>
-        <p>Explore available special programs and submit your application.</p>
-        <span class="dashboard-card-action">Apply Now <span aria-hidden="true">&rarr;</span></span>
-    </a>
-
-    <a
-        class="dashboard-card"
-        href="<?= BASE_URL ?>/student/records.php"
-    >
-        <span class="card-kicker">03</span>
-        <h2>Student Records</h2>
-        <p>View your student information and available academic records.</p>
-        <span class="dashboard-card-action">View Records <span aria-hidden="true">&rarr;</span></span>
-    </a>
-
-    <a
-        class="dashboard-card"
-        href="<?= BASE_URL ?>/student/my_applications.php"
-    >
-        <span class="card-kicker">04</span>
-        <h2>My Applications</h2>
-        <p>Track your enrollment applications, submitted documents, and scholarship applications.</p>
-        <span class="dashboard-card-action">View Applications <span aria-hidden="true">&rarr;</span></span>
-    </a>
-
-</section>
-
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+$dashboardLinks = $studentDashboardLinks;
+$dashboardIntro = 'Submit applications, check their status, and view your school records.';
+require __DIR__ . '/../includes/dashboard_shortcuts.php';
+require_once __DIR__ . '/../includes/footer.php';

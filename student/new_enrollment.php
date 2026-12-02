@@ -25,6 +25,7 @@ if (!$student) {
 }
 
 $studentId = (int) $student['student_id'];
+$studentLrn = (string) ($student['lrn'] ?? '');
 
 /* Get active school year */
 $yearQuery = $pdo->query(
@@ -39,6 +40,16 @@ $schoolYear = $yearQuery->fetch();
 if (!$schoolYear) {
     exit('There is currently no active school year. Please contact the school administrator.');
 }
+
+$findYearScholarship = $pdo->prepare(
+    'SELECT scholarship_application_id FROM scholarship_applications
+     WHERE student_id = :student_id AND school_year_id = :school_year_id
+     LIMIT 1'
+);
+$scholarshipScope = ['student_id' => $studentId, 'school_year_id' => $schoolYear['school_year_id']];
+$findYearScholarship->execute($scholarshipScope);
+$alreadyAppliedForScholarship = (bool) $findYearScholarship->fetchColumn();
+$findYearScholarship->closeCursor();
 
 /* Get available grade levels */
 $gradeQuery = $pdo->query(
@@ -66,7 +77,6 @@ $requiredDocuments = [
 
 /* Form values */
 $values = [
-    'lrn' => $student['lrn'] ?? '',
     'enrollment_type' => '',
     'requested_grade_level_id' => '',
     'scholarship' => 'No',
@@ -77,7 +87,7 @@ $values = [
 /* Handle form submission */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    foreach (['lrn', 'enrollment_type', 'requested_grade_level_id', 'scholarship', 'program_id'] as $field) {
+    foreach (['enrollment_type', 'requested_grade_level_id', 'scholarship', 'program_id'] as $field) {
         $values[$field] = trim($_POST[$field] ?? '');
     }
 
@@ -92,8 +102,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* Validate LRN */
-    if ($values['lrn'] === '' || strlen($values['lrn']) > 20) {
-        $errors[] = 'Enter a valid LRN.';
+    if (!preg_match('/^[0-9]{12}$/D', $studentLrn)) {
+        $errors[] = 'Your student record needs a valid 12-digit LRN. Please contact the Registrar before submitting.';
     }
 
     /* Validate enrollment type */
@@ -119,6 +129,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$selectedGrade) {
         $errors[] = 'Select a valid grade level.';
+    } elseif ($values['enrollment_type'] === 'Incoming Grade 7' && (int) $selectedGrade['grade_level'] !== 7) {
+        $errors[] = 'Incoming Grade 7 applications must request Grade 7.';
     }
 
     /* Validate scholarship selection */
@@ -173,6 +185,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
 
+            if ($values['scholarship'] === 'Yes') {
+                // Use the same student row lock as the standalone scholarship form.
+                $studentLock = $pdo->prepare('SELECT student_id FROM students WHERE student_id = :id FOR UPDATE');
+                $studentLock->execute(['id' => $studentId]);
+                $studentLock->closeCursor();
+                $findYearScholarship->execute($scholarshipScope);
+                $alreadyAppliedForScholarship = (bool) $findYearScholarship->fetchColumn();
+                $findYearScholarship->closeCursor();
+                if ($alreadyAppliedForScholarship) {
+                    $values['scholarship'] = 'No';
+                    $values['program_id'] = '';
+                }
+            }
+
             /* Create enrollment application */
             $applicationInsert = $pdo->prepare(
                 'INSERT INTO enrollment_applications (
@@ -195,7 +221,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $applicationInsert->execute([
                 'student_id' => $studentId,
                 'school_year_id' => $schoolYear['school_year_id'],
-                'lrn' => $values['lrn'],
+                'lrn' => $studentLrn,
                 'enrollment_type' => $values['enrollment_type'],
                 'grade_level_id' => $values['requested_grade_level_id'],
                 'application_status' => 'Pending Review'
@@ -262,7 +288,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $success = 'Your enrollment application has been submitted successfully.';
 
-            if ($values['scholarship'] === 'Yes') {
+            if ($alreadyAppliedForScholarship) {
+                $success .= ' Your existing scholarship application remains in My Applications.';
+            } elseif ($values['scholarship'] === 'Yes') {
                 $success .= ' Your special program scholarship application has also been submitted.';
             }
 
@@ -284,28 +312,30 @@ require_once __DIR__ . '/../includes/header.php';
 
 
 
+<div class="portal-back-row">
+    <a href="<?= BASE_URL ?>/student/dashboard.php"
+    class="portal-back-link">
+    Back to Dashboard
+    </a>
+</div>
 <section class="form-card form-card-wide">
 
-    <a href="<?= BASE_URL ?>/student/dashboard.php"
-       class="button button-outline applications-back-button">
-        &larr; Back to Dashboard
-    </a>
 
-    <p class="eyebrow">Student Services</p>
     <h1>New Enrollment</h1>
 
-    <p class="muted">
-        Complete the enrollment form and check the supporting documents you currently have.
-    </p>
-
     <?php if ($success): ?>
-        <div class="alert alert-success">
-            <?= e($success) ?>
-            <br>
-            <a href="<?= BASE_URL ?>/student/my_applications.php">
-                View My Applications
-            </a>
-        </div>
+        <section class="student-application-summary" aria-labelledby="enrollment-submitted">
+            <h2 id="enrollment-submitted">Application Submitted</h2>
+            <dl>
+                <div><dt>Application Number</dt><dd>#<?= (int) $applicationId ?></dd></div>
+                <div><dt>Status</dt><dd><span class="student-status status-pending">Pending Review</span></dd></div>
+            </dl>
+            <div class="student-summary-next">
+                <h3>What happens next</h3>
+                <p>The registrar will review your application and supporting documents. Check My Applications for updates.</p>
+                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php">View My Applications</a>
+            </div>
+        </section>
     <?php endif; ?>
 
     <?php foreach ($errors as $message): ?>
@@ -316,7 +346,9 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php if (!$success): ?>
 
+    <p class="muted">Check the supporting documents you currently have.</p>
     <form method="post" class="form-grid">
+        <p class="muted"><span class="student-required" aria-hidden="true">*</span> Required fields</p>
 
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
 
@@ -334,9 +366,9 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <label>
-            Learner Reference Number (LRN)
-            <input type="text" name="lrn" maxlength="20"
-                value="<?= e($values['lrn']) ?>" required>
+            <span>Learner Reference Number (LRN)</span>
+            <input type="text" value="<?= e($studentLrn) ?>" readonly>
+            <small>From your student record. Contact the Registrar if your LRN is missing or incorrect.</small>
         </label>
 
         <label>
@@ -368,7 +400,7 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <label>
-            Enrollment Type
+            <span><span class="student-required" aria-hidden="true">*</span> Enrollment Type</span>
             <select name="enrollment_type" required>
                 <option value="">Select enrollment type</option>
 
@@ -382,12 +414,12 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <label>
-            Requested Grade Level
+            <span><span class="student-required" aria-hidden="true">*</span> Requested Grade Level</span>
             <select name="requested_grade_level_id" required>
                 <option value="">Select grade level</option>
 
                 <?php foreach ($gradeLevels as $grade): ?>
-                    <option value="<?= (int) $grade['grade_level_id'] ?>"
+                    <option data-grade-level="<?= e($grade['grade_level']) ?>" value="<?= (int) $grade['grade_level_id'] ?>"
                         <?= $values['requested_grade_level_id'] === (string) $grade['grade_level_id'] ? 'selected' : '' ?>>
                         Grade <?= e($grade['grade_level']) ?>
                     </option>
@@ -396,6 +428,11 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <h2>3. Special Program Scholarship</h2>
+        <?php if ($alreadyAppliedForScholarship): ?>
+            <p>You already submitted a scholarship application for this school year.
+                <a href="<?= BASE_URL ?>/student/my_applications.php">View My Applications</a>
+            </p>
+        <?php else: ?>
 
         <p>
             Are you applying for a special program scholarship?
@@ -446,6 +483,7 @@ require_once __DIR__ . '/../includes/header.php';
             </p>
 
         </div>
+        <?php endif; ?>
 
         <h2>4. Required Supporting Documents</h2>
 
@@ -493,6 +531,8 @@ document.addEventListener('DOMContentLoaded', function () {
         'scholarship-fields'
     );
 
+    if (!scholarshipFields) return;
+
     const programSelect = document.getElementById('program_id');
 
     function updateScholarshipFields() {
@@ -520,4 +560,5 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
+<?php require __DIR__ . '/../includes/enrollment_grade_selection.php'; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

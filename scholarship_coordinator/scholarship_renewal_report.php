@@ -30,8 +30,9 @@ if (in_array($participation, ['Qualified', 'Currently Enrolled', 'Removed'], tru
     $params['participation'] = $participation;
 }
 if ($search !== '') {
-    $where[] = '(s.first_name LIKE :first_name OR s.middle_name LIKE :middle_name OR s.last_name LIKE :last_name OR s.lrn LIKE :lrn)';
+    $where[] = "(CONCAT_WS(' ', s.first_name, NULLIF(s.middle_name, ''), s.last_name) LIKE :full_name OR s.first_name LIKE :first_name OR s.middle_name LIKE :middle_name OR s.last_name LIKE :last_name OR s.lrn LIKE :lrn)";
     $term = '%' . $search . '%';
+    $params['full_name'] = $term;
     $params['first_name'] = $term; $params['middle_name'] = $term;
     $params['last_name'] = $term; $params['lrn'] = $term;
 }
@@ -85,11 +86,8 @@ try {
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <style>
-    .renewal-page { display:grid; gap:24px; }
-    .renewal-hero { padding:26px 30px; border-radius:16px; color:#fff; background:linear-gradient(120deg,#55152d,#79213f); }
-    .renewal-hero .eyebrow { margin:0 0 8px; color:#f3dce5; font-size:.76rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
-    .renewal-hero h1 { margin:0 0 8px; color:#fff; font-size:1.8rem; }
-    .renewal-hero p { margin:0; color:#f8eaf0; max-width:760px; }
+    .renewal-page { display:grid; grid-template-columns:minmax(0, 1fr); gap:24px; }
+    .renewal-page > * { min-width:0; }
     .renewal-overview { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
     .renewal-stat { min-width:0; padding:17px 16px; border:1px solid var(--line); border-top:4px solid #9b6a7b; border-radius:10px; background:#fff; }
     .renewal-stat.eligible { border-top-color:#278451; }
@@ -112,13 +110,13 @@ require_once __DIR__ . '/../includes/header.php';
     .renewal-records-head h2 { margin:0 0 4px; color:var(--text); }
     .renewal-records-head p { margin:0; color:var(--muted); font-size:.86rem; }
     .renewal-approved-tag { padding:6px 11px; border-radius:20px; background:#f6edf1; color:var(--maroon); font-size:.76rem; font-weight:700; white-space:nowrap; }
-    .renewal-table-wrap { width:100%; overflow-x:auto; }
+    .renewal-table-wrap { width:100%; max-width:100%; overflow-x:auto; }
     .renewal-table { width:100%; min-width:980px; border-collapse:collapse; }
     .renewal-table th,.renewal-table td { padding:13px 12px; text-align:left; vertical-align:middle; border-bottom:1px solid var(--line); }
-    .renewal-table th { color:#fff; background:#67203a; font-size:.82rem; white-space:nowrap; }
+    .renewal-table th { color:var(--maroon-dark); background:#f7edf1; font-size:.9rem; white-space:normal; }
     .renewal-table tbody tr:nth-child(even) { background:#faf8f9; }
     .renewal-table tbody tr:hover { background:#f7eef2; }
-    .renewal-student-name { display:block; color:var(--text); font-weight:700; }
+    .renewal-student-name { display:block; color:var(--text); font-weight:700; min-width: 13rem; overflow-wrap: normal; word-break: normal; }
     .renewal-subtext { display:block; margin-top:4px; color:var(--muted); font-size:.77rem; }
     .renewal-program { display:inline-block; padding:5px 9px; border-radius:20px; background:#f6edf1; color:var(--maroon); font-size:.77rem; font-weight:700; }
     .renewal-status { display:inline-block; padding:5px 9px; border-radius:20px; font-size:.76rem; font-weight:700; white-space:nowrap; }
@@ -132,15 +130,11 @@ require_once __DIR__ . '/../includes/header.php';
     .renewal-note { margin:0; padding:14px 17px; border-left:4px solid #9b6a7b; border-radius:6px; background:#faf7f8; color:var(--muted); font-size:.86rem; }
     @media(max-width:1100px){.renewal-overview{grid-template-columns:repeat(3,minmax(0,1fr));}}
     @media(max-width:850px){.renewal-filters{grid-template-columns:repeat(2,minmax(0,1fr));}.renewal-search{grid-column:auto;}}
-    @media(max-width:600px){.renewal-hero{padding:22px 18px;}.renewal-overview{grid-template-columns:repeat(2,minmax(0,1fr));}.renewal-filters{grid-template-columns:1fr;}.renewal-records{padding:14px;}.renewal-records-head{align-items:flex-start;flex-direction:column;}}
+    @media(max-width:600px){.renewal-overview{grid-template-columns:repeat(2,minmax(0,1fr));}.renewal-filters{grid-template-columns:1fr;}.renewal-records{padding:14px;}.renewal-records-head{align-items:flex-start;flex-direction:column;}}
 </style>
 
 <section class="form-card form-card-wide renewal-page">
-    <div class="renewal-hero">
-        <p class="eyebrow">Scholarship Monitoring</p>
-        <h1>Scholarship Renewal Report</h1>
-        <p>Track academic performance, behavior, program participation, and renewal decisions for approved scholars.</p>
-    </div>
+    <h1>Scholarship Renewal Report</h1>
 
     <?php if (!empty($error)): ?><p class="error-message"><?= e($error) ?></p><?php endif; ?>
 
@@ -157,45 +151,60 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div>
         <div class="renewal-section-title"><h2>Find Renewal Records</h2><span class="muted">Use filters to narrow the list</span></div>
-        <form method="GET" class="renewal-filters">
-            <label>School Year
-                <select name="school_year"><option value="">All School Years</option>
-                    <?php foreach ($schoolYears as $year): ?><option value="<?= (int) $year['school_year_id'] ?>" <?= $schoolYear === (int) $year['school_year_id'] ? 'selected' : '' ?>><?= e($year['school_year']) ?></option><?php endforeach; ?>
-                </select>
-            </label>
-            <label>Special Program
-                <select name="program"><option value="">All Programs</option>
-                    <?php foreach ($programs as $item): ?><option value="<?= (int) $item['program_id'] ?>" <?= $program === (int) $item['program_id'] ? 'selected' : '' ?>><?= e($item['program_name']) ?></option><?php endforeach; ?>
-                </select>
-            </label>
-            <label>Grade Level
-                <select name="grade"><option value="">All Grades</option>
-                    <?php foreach ($grades as $item): ?><option value="<?= (int) $item['grade_level_id'] ?>" <?= $grade === (int) $item['grade_level_id'] ? 'selected' : '' ?>>Grade <?= e($item['grade_level']) ?></option><?php endforeach; ?>
-                </select>
-            </label>
-            <label>Section
-                <select name="section"><option value="">All Sections</option>
-                    <?php foreach ($sections as $item): ?><option value="<?= (int) $item['section_id'] ?>" <?= $section === (int) $item['section_id'] ? 'selected' : '' ?>><?= e($item['section_name']) ?></option><?php endforeach; ?>
-                </select>
-            </label>
-            <label>Renewal Eligibility
-                <select name="status"><option value="">All Statuses</option>
-                    <?php foreach (['Eligible', 'Not Eligible', 'Pending', 'Not Monitored'] as $item): ?><option value="<?= e($item) ?>" <?= $status === $item ? 'selected' : '' ?>><?= e($item) ?></option><?php endforeach; ?>
-                </select>
-            </label>
-            <label>Participation Status
-                <select name="participation"><option value="">All Participation</option>
-                    <?php foreach (['Qualified', 'Currently Enrolled', 'Removed'] as $item): ?><option value="<?= e($item) ?>" <?= $participation === $item ? 'selected' : '' ?>><?= e($item) ?></option><?php endforeach; ?>
-                </select>
-            </label>
-            <label class="renewal-search">Search Scholar
-                <input type="search" name="search" value="<?= e($search) ?>" placeholder="Enter student name or LRN">
-            </label>
-            <div class="renewal-filter-actions">
-                <button type="submit" class="button button-primary">Apply Filters</button>
-                <a class="button button-outline" href="<?= e(BASE_URL) ?>/scholarship_coordinator/scholarship_renewal_report.php">Clear Filters</a>
+        <form method="get" class="table-search-form">
+        <div class="table-search-toolbar">
+            <div class="table-search-field">
+                <label class="renewal-search">Search Scholar
+                                <input type="search" data-student-suggestions="scholars" data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php" name="search" value="<?= e($search) ?>" placeholder="Enter student name or LRN">
+                            </label>
             </div>
-        </form>
+            <button type="submit" class="button button-primary">Search</button>
+            <details class="table-search-disclosure">
+                <summary class="button button-outline">
+                    Filters<?= ($schoolYear || $program || $grade || $section || $status !== '' || $participation !== '') ? ' (active)' : '' ?>
+                </summary>
+                <div class="table-search-panel">
+                    <h3 class="table-search-panel-title">Filter results</h3>
+                    <div class="table-search-fields">
+                        <label>School Year
+                            <select name="school_year"><option value="">All School Years</option>
+                                <?php foreach ($schoolYears as $year): ?><option value="<?= (int) $year['school_year_id'] ?>" <?= $schoolYear === (int) $year['school_year_id'] ? 'selected' : '' ?>><?= e($year['school_year']) ?></option><?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label>Special Program
+                            <select name="program"><option value="">All Programs</option>
+                                <?php foreach ($programs as $item): ?><option value="<?= (int) $item['program_id'] ?>" <?= $program === (int) $item['program_id'] ? 'selected' : '' ?>><?= e($item['program_name']) ?></option><?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label>Grade Level
+                            <select name="grade"><option value="">All Grades</option>
+                                <?php foreach ($grades as $item): ?><option value="<?= (int) $item['grade_level_id'] ?>" <?= $grade === (int) $item['grade_level_id'] ? 'selected' : '' ?>>Grade <?= e($item['grade_level']) ?></option><?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label>Section
+                            <select name="section"><option value="">All Sections</option>
+                                <?php foreach ($sections as $item): ?><option value="<?= (int) $item['section_id'] ?>" <?= $section === (int) $item['section_id'] ? 'selected' : '' ?>><?= e($item['section_name']) ?></option><?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label>Renewal Eligibility
+                            <select name="status"><option value="">All Statuses</option>
+                                <?php foreach (['Eligible', 'Not Eligible', 'Pending', 'Not Monitored'] as $item): ?><option value="<?= e($item) ?>" <?= $status === $item ? 'selected' : '' ?>><?= e($item) ?></option><?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label>Participation Status
+                            <select name="participation"><option value="">All Participation</option>
+                                <?php foreach (['Qualified', 'Currently Enrolled', 'Removed'] as $item): ?><option value="<?= e($item) ?>" <?= $participation === $item ? 'selected' : '' ?>><?= e($item) ?></option><?php endforeach; ?>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="table-search-actions">
+                        <button type="submit" class="button button-primary">Apply filters</button>
+                        <a class="button button-outline" href="<?= BASE_URL ?>/scholarship_coordinator/scholarship_renewal_report.php">Clear filters</a>
+                    </div>
+                </div>
+            </details>
+        </div>
+    </form>
     </div>
 
     <div class="renewal-records">
@@ -209,7 +218,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p><?= (!$schoolYear && !$program && !$grade && !$section && $status === '' && $participation === '' && $search === '') ? 'Approved scholarship applications will appear here after the Scholarship Coordinator approves them.' : 'Try adjusting your filters or clearing them to view all approved scholars.' ?></p>
             </div>
         <?php else: ?>
-            <div class="renewal-table-wrap">
+            <div class="renewal-table-wrap table-responsive">
                 <table class="renewal-table">
                     <thead><tr><th>Student</th><th>Program</th><th>Grade Level</th><th>Section</th><th>Academic Performance</th><th>Behavior Remarks</th><th>Participation</th><th>Renewal Eligibility</th><th>Last Monitoring</th></tr></thead>
                     <tbody>
@@ -245,4 +254,5 @@ require_once __DIR__ . '/../includes/header.php';
 
     <p class="renewal-note">Academic performance is considered for the following school year's renewal evaluation. Serious behavior violations may result in removal during the current school year. Removal from a special program and renewal eligibility are recorded separately.</p>
 </section>
+<script src="<?= BASE_URL ?>/assets/js/student_suggestions.js" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

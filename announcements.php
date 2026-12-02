@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php';
 
 $pageTitle = 'Announcements';
+$announcementUser = current_user();
+$announcementBack = $announcementUser ? dashboard_path_for_role($announcementUser['role_name']) : '/index.php';
 
 /*
  * Show all published announcements, including future-dated posts.
@@ -20,7 +22,8 @@ try {
             publish_date
          FROM announcements
          WHERE status = 'Published'
-           AND (expiry_date IS NULL OR expiry_date >= NOW())
+           AND publish_date <= (UTC_TIMESTAMP() + INTERVAL 8 HOUR)
+           AND (expiry_date IS NULL OR expiry_date >= (UTC_TIMESTAMP() + INTERVAL 8 HOUR))
          ORDER BY publish_date DESC, announcement_id DESC"
     );
 
@@ -51,17 +54,6 @@ require_once __DIR__ . '/includes/header.php';
     }
 
     /*
-     * This public page is intentionally standalone.
-     * Hide the complete shared header and public navigation.
-     */
-    .site-header,
-    .main-sidebar-overlay,
-    #mainSidebar,
-    .menu-toggle {
-        display: none !important;
-    }
-
-    /*
      * header.php opens this shared page container.
      * Let it expand and push the footer to the bottom.
      */
@@ -83,7 +75,6 @@ require_once __DIR__ . '/includes/header.php';
         border: 1px solid #e1e5eb;
         border-radius: 14px;
         padding: 28px;
-        box-shadow: 0 12px 30px rgba(20, 30, 50, 0.08);
     }
 
     .public-announcements-back {
@@ -182,17 +173,6 @@ require_once __DIR__ . '/includes/header.php';
         font-size: 19px;
     }
 
-    /*
-     * Keep the footer at the bottom without forcing it to overlap content.
-     * The footer itself remains in the normal document flow.
-     */
-    body > footer,
-    body > .site-footer,
-    body > .page-footer {
-        flex-shrink: 0;
-        margin-top: auto;
-    }
-
     @media (max-width: 600px) {
         .public-announcements-page {
             width: min(100% - 20px, 920px);
@@ -209,21 +189,17 @@ require_once __DIR__ . '/includes/header.php';
     }
 </style>
 
-<main class="public-announcements-page">
-    <a class="public-announcements-back" href="<?= BASE_URL ?>/index.php">
-        <span aria-hidden="true">&larr;</span>
-        Back to Login
-    </a>
+<div class="public-announcements-page">
+    <div class="portal-back-row">
+        <a class="portal-back-link" href="<?= e(BASE_URL . $announcementBack) ?>">
+            <?= $announcementUser ? 'Back to Dashboard' : 'Back to Login' ?>
+        </a>
+    </div>
 
     <section class="public-announcements-card" aria-labelledby="publicAnnouncementsTitle">
-        <p class="public-announcements-eyebrow">School Updates</p>
         <h1 class="public-announcements-title" id="publicAnnouncementsTitle">
-            Public Announcements
+            <?= $announcementUser ? 'Announcements' : 'Public Announcements' ?>
         </h1>
-        <p class="public-announcements-intro">
-            Stay updated with the latest published announcements from
-            Baguio City National High School.
-        </p>
 
         <?php if (!empty($announcements)): ?>
             <div class="public-announcements-list">
@@ -256,6 +232,6 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         <?php endif; ?>
     </section>
-</main>
+</div>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
