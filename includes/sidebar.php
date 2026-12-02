@@ -108,12 +108,12 @@ if ($sidebarRole === 'System Administrator') {
     $sidebarHeading = $sidebarDisplayName;
     $sidebarAdd('Dashboard', '/student/dashboard.php', 'dashboard.php', 'dashboard');
     $studentDashboardLinks = [
-        ['Settings', '/student/settings.php', 'profile', 'Manage your profile and password.'],
         ['New Enrollment', '/student/new_enrollment.php', 'new-enrollment', 'Submit an enrollment application for the active school year.'],
         ['Scholarship Application', '/student/scholarship_application.php', 'award', 'Check the available programs and apply for a scholarship.'],
         ['My Records', '/student/records.php', 'student-record', 'View your academic and attendance records.'],
         ['My Applications', '/student/my_applications.php', 'applications', 'Check the status of your applications.'],
         ['Announcements', '/announcements.php', 'announcement', 'Read school updates and notices.'],
+        ['Settings', '/student/settings.php', 'profile', 'Manage your profile and password.'],
     ];
     foreach ($studentDashboardLinks as [$label, $path, $icon]) {
         $sidebarAdd($label, $path, basename($path), $icon);

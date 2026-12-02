@@ -105,9 +105,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Select a valid section.');
         }
 
+        if ($status === 'Approved' && !$section) {
+            throw new RuntimeException('Assign a section before approving enrollment.');
+        }
+
         $pdo->beginTransaction();
         $check = $pdo->prepare(
-            'SELECT application_id, enrollment_type, requested_grade_level_id, school_year_id
+            'SELECT application_id, student_id, enrollment_type, requested_grade_level_id, school_year_id,
+                    application_status, assigned_section_id
              FROM enrollment_applications
              WHERE application_id = :id
              FOR UPDATE'
@@ -208,6 +213,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'reviewer' => current_user()['user_id'],
             'id' => $id
         ]);
+
+        if ($status === 'Approved') {
+            $placement = $pdo->prepare(
+                "UPDATE students
+                 SET current_grade_level_id = :grade, current_section_id = :section
+                 WHERE student_id = :student
+                   AND EXISTS (SELECT 1 FROM school_years WHERE school_year_id = :year AND status = 'Active')"
+            );
+            $placement->execute([
+                'grade' => $requestedGradeId,
+                'section' => $section,
+                'student' => $reviewApplication['student_id'],
+                'year' => $reviewApplication['school_year_id']
+            ]);
+        } elseif ($reviewApplication['application_status'] === 'Approved' && $reviewApplication['assigned_section_id']) {
+            $placement = $pdo->prepare(
+                "UPDATE students
+                 SET current_grade_level_id = NULL, current_section_id = NULL
+                 WHERE student_id = :student AND current_section_id = :section
+                   AND EXISTS (SELECT 1 FROM school_years WHERE school_year_id = :year AND status = 'Active')"
+            );
+            $placement->execute([
+                'student' => $reviewApplication['student_id'],
+                'section' => $reviewApplication['assigned_section_id'],
+                'year' => $reviewApplication['school_year_id']
+            ]);
+        }
 
         $pdo->commit();
         $continueReview = ($_POST['after_save'] ?? '') === 'next';
@@ -1049,7 +1081,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </label>
 
                             <label>
-                                Assign section (optional)
+                                Assign section
                                 <select name="assigned_section_id">
                                     <option value="">No section assigned</option>
                                     <?php foreach ($sections as $section): ?>
@@ -1069,7 +1101,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
-                                <small class="muted">Numbers show approved enrollments for this school year.</small>
+                                <small class="muted">A section is required to approve enrollment. Numbers show approved enrollments for this school year.</small>
                             </label>
 
                             <label class="remarks-field">

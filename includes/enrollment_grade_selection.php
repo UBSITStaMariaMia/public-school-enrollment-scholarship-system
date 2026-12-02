@@ -6,15 +6,31 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const gradeOptions = Array.from(grade.options);
     const gradeSeven = gradeOptions.find(function (option) { return option.dataset.gradeLevel === '7'; });
+    const continuingGradeId = <?= (int) $continuingGradeId ?>;
+    const continuingGrade = gradeOptions.find(option => option.value === String(continuingGradeId));
+    const placeholder = gradeOptions.find(option => option.value === '');
+    const hint = document.getElementById('enrollment-grade-hint');
+    let manualGrade = grade.value;
+    let wasAutomatic = ['Continuing Student', 'Incoming Grade 7'].includes(enrollmentType.value);
 
     function syncGradeOptions() {
-        if (enrollmentType.value === 'Incoming Grade 7' && gradeSeven) {
-            grade.replaceChildren(gradeSeven);
-            grade.value = gradeSeven.value;
+        if (!wasAutomatic) manualGrade = grade.value;
+        wasAutomatic = ['Continuing Student', 'Incoming Grade 7'].includes(enrollmentType.value);
+        const continuing = enrollmentType.value === 'Continuing Student';
+
+        if (continuing || (enrollmentType.value === 'Incoming Grade 7' && gradeSeven)) {
+            const option = continuing ? continuingGrade : gradeSeven;
+            grade.replaceChildren(option || placeholder);
+            grade.value = option ? option.value : '';
         } else {
-            const previousGrade = grade.value;
             grade.replaceChildren(...gradeOptions);
-            grade.value = previousGrade;
+            grade.value = manualGrade;
+        }
+
+        if (hint) {
+            hint.textContent = continuing
+                ? (continuingGrade ? 'Selected from your recorded grade level.' : 'Your next grade could not be determined. Contact the registrar.')
+                : '';
         }
     }
 

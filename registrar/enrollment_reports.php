@@ -21,11 +21,7 @@ $applicationStatuses = [
     'Rejected'
 ];
 
-$enrollmentTypes = [
-    'Incoming Grade 7',
-    'Returning',
-    'Transferee'
-];
+$enrollmentTypes = require __DIR__ . '/../includes/enrollment_types.php';
 
 // Load available school years.
 $yearStmt = $pdo->query(

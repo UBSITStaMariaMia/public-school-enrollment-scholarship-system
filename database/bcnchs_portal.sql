@@ -151,7 +151,7 @@ CREATE TABLE `enrollment_applications` (
   `student_id` int(10) UNSIGNED NOT NULL,
   `school_year_id` int(10) UNSIGNED NOT NULL,
   `lrn` varchar(20) DEFAULT NULL,
-  `enrollment_type` enum('Incoming Grade 7','Returning','Transferee') NOT NULL,
+  `enrollment_type` enum('Incoming Grade 7','Returning','Transferee','Continuing Student') NOT NULL,
   `requested_grade_level_id` int(10) UNSIGNED NOT NULL,
   `assigned_section_id` int(10) UNSIGNED DEFAULT NULL,
   `application_status` enum('Pending Review','Incomplete Requirements','Approved','Rejected') NOT NULL DEFAULT 'Pending Review',

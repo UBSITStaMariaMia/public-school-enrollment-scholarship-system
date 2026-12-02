@@ -41,16 +41,6 @@ if (!$schoolYear) {
     exit('There is currently no active school year. Please contact the school administrator.');
 }
 
-$findYearScholarship = $pdo->prepare(
-    'SELECT scholarship_application_id FROM scholarship_applications
-     WHERE student_id = :student_id AND school_year_id = :school_year_id
-     LIMIT 1'
-);
-$scholarshipScope = ['student_id' => $studentId, 'school_year_id' => $schoolYear['school_year_id']];
-$findYearScholarship->execute($scholarshipScope);
-$alreadyAppliedForScholarship = (bool) $findYearScholarship->fetchColumn();
-$findYearScholarship->closeCursor();
-
 /* Get available grade levels */
 $gradeQuery = $pdo->query(
     'SELECT grade_level_id, grade_level
@@ -58,15 +48,8 @@ $gradeQuery = $pdo->query(
      ORDER BY grade_level_id ASC'
 );
 $gradeLevels = $gradeQuery->fetchAll();
-
-/* Get available scholarship programs */
-$programQuery = $pdo->query(
-    "SELECT program_id, program_name, description
-     FROM special_programs
-     WHERE status = 'Active'
-     ORDER BY program_name ASC"
-);
-$programs = $programQuery->fetchAll();
+require_once __DIR__ . '/../includes/continuing_enrollment_grade.php';
+$continuingGradeId = continuing_enrollment_grade($pdo, $studentId, $schoolYear['school_year'], $gradeLevels);
 
 /* Required documents */
 $requiredDocuments = [
@@ -76,19 +59,20 @@ $requiredDocuments = [
 ];
 
 /* Form values */
+$allowedTypes = require __DIR__ . '/../includes/enrollment_types.php';
 $values = [
     'enrollment_type' => '',
     'requested_grade_level_id' => '',
-    'scholarship' => 'No',
-    'program_id' => '',
     'available_documents' => []
 ];
 
 /* Handle form submission */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    foreach (['enrollment_type', 'requested_grade_level_id', 'scholarship', 'program_id'] as $field) {
-        $values[$field] = trim($_POST[$field] ?? '');
+    foreach (['enrollment_type', 'requested_grade_level_id'] as $field) {
+        $values[$field] = is_string($_POST[$field] ?? null)
+            ? trim($_POST[$field])
+            : $values[$field];
     }
 
     $submittedDocuments = $_POST['available_documents'] ?? [];
@@ -103,21 +87,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* Validate LRN */
     if (!preg_match('/^[0-9]{12}$/D', $studentLrn)) {
-        $errors[] = 'Your student record needs a valid 12-digit LRN. Please contact the Registrar before submitting.';
+        $errors['student-lrn'] = 'Your student record needs a valid 12-digit LRN. Please contact the Registrar before submitting.';
     }
 
     /* Validate enrollment type */
-    $allowedTypes = [
-        'Incoming Grade 7',
-        'Returning',
-        'Transferee'
-    ];
-
     if (!in_array($values['enrollment_type'], $allowedTypes, true)) {
-        $errors[] = 'Select a valid enrollment type.';
+        $errors['enrollment-type'] = 'Select a valid enrollment type.';
     }
 
     /* Validate requested grade level */
+    if ($values['enrollment_type'] === 'Continuing Student') {
+        $values['requested_grade_level_id'] = (string) $continuingGradeId;
+    }
     $selectedGrade = null;
 
     foreach ($gradeLevels as $grade) {
@@ -128,29 +109,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$selectedGrade) {
-        $errors[] = 'Select a valid grade level.';
+        $errors['requested-grade'] = $values['enrollment_type'] === 'Continuing Student'
+            ? 'Your next grade could not be determined. Contact the registrar before submitting.'
+            : 'Select a valid grade level.';
     } elseif ($values['enrollment_type'] === 'Incoming Grade 7' && (int) $selectedGrade['grade_level'] !== 7) {
-        $errors[] = 'Incoming Grade 7 applications must request Grade 7.';
-    }
-
-    /* Validate scholarship selection */
-    if (!in_array($values['scholarship'], ['Yes', 'No'], true)) {
-        $errors[] = 'Select whether you are applying for a special program scholarship.';
-    }
-
-    $selectedProgram = null;
-
-    if ($values['scholarship'] === 'Yes') {
-        foreach ($programs as $program) {
-            if ((string) $program['program_id'] === $values['program_id']) {
-                $selectedProgram = $program;
-                break;
-            }
-        }
-
-        if (!$selectedProgram) {
-            $errors[] = 'Select an available special program.';
-        }
+        $errors['requested-grade'] = 'Incoming Grade 7 applications must request Grade 7.';
     }
 
     /* Check duplicate enrollment */
@@ -176,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             !ctype_digit($selectedIndex) ||
             !array_key_exists((int) $selectedIndex, $requiredDocuments)
         ) {
-            $errors[] = 'An invalid supporting document was selected.';
+            $errors['document-checklist'] = 'An invalid supporting document was selected.';
         }
     }
 
@@ -184,20 +147,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         try {
             $pdo->beginTransaction();
-
-            if ($values['scholarship'] === 'Yes') {
-                // Use the same student row lock as the standalone scholarship form.
-                $studentLock = $pdo->prepare('SELECT student_id FROM students WHERE student_id = :id FOR UPDATE');
-                $studentLock->execute(['id' => $studentId]);
-                $studentLock->closeCursor();
-                $findYearScholarship->execute($scholarshipScope);
-                $alreadyAppliedForScholarship = (bool) $findYearScholarship->fetchColumn();
-                $findYearScholarship->closeCursor();
-                if ($alreadyAppliedForScholarship) {
-                    $values['scholarship'] = 'No';
-                    $values['program_id'] = '';
-                }
-            }
 
             /* Create enrollment application */
             $applicationInsert = $pdo->prepare(
@@ -260,39 +209,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             }
 
-            /* Create separate scholarship application */
-            if ($values['scholarship'] === 'Yes') {
-                $scholarshipInsert = $pdo->prepare(
-                    'INSERT INTO scholarship_applications (
-                        student_id,
-                        program_id,
-                        school_year_id,
-                        application_status
-                    ) VALUES (
-                        :student_id,
-                        :program_id,
-                        :school_year_id,
-                        :application_status
-                    )'
-                );
-
-                $scholarshipInsert->execute([
-                    'student_id' => $studentId,
-                    'program_id' => $values['program_id'],
-                    'school_year_id' => $schoolYear['school_year_id'],
-                    'application_status' => 'Pending Review'
-                ]);
-            }
-
             $pdo->commit();
 
             $success = 'Your enrollment application has been submitted successfully.';
-
-            if ($alreadyAppliedForScholarship) {
-                $success .= ' Your existing scholarship application remains in My Applications.';
-            } elseif ($values['scholarship'] === 'Yes') {
-                $success .= ' Your special program scholarship application has also been submitted.';
-            }
 
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
@@ -306,7 +225,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'New Enrollment';
+$fieldError = static fn (string $field): string => isset($errors[$field])
+    ? '<span class="enrollment-field-error" id="' . e($field) . '-error">' . e($errors[$field]) . '</span>'
+    : '';
+$errorAttributes = static fn (string $field): string => isset($errors[$field])
+    ? 'aria-invalid="true" aria-describedby="' . e($field) . '-error"'
+    : '';
+
+$pageTitle = $errors ? 'Error: New Enrollment' : 'New Enrollment';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -332,90 +258,62 @@ require_once __DIR__ . '/../includes/header.php';
             </dl>
             <div class="student-summary-next">
                 <h3>What happens next</h3>
-                <p>The registrar will review your application and supporting documents. Check My Applications for updates.</p>
+                <p>The registrar will review your requested grade and supporting documents. Check My Applications for your status and confirmed section.</p>
                 <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php">View My Applications</a>
+            </div>
+            <div class="student-summary-next">
+                <h3>Scholarship application (optional)</h3>
+                <p>You can apply now while your enrollment is pending review.</p>
+                <a class="button button-secondary" href="<?= BASE_URL ?>/student/scholarship_application.php">Continue to Scholarship Application</a>
             </div>
         </section>
     <?php endif; ?>
 
-    <?php foreach ($errors as $message): ?>
-        <div class="alert alert-error">
-            <?= e($message) ?>
-        </div>
-    <?php endforeach; ?>
+    <?php if ($errors): ?>
+        <section class="alert alert-error" id="enrollment-errors" tabindex="-1" aria-labelledby="enrollment-errors-heading">
+            <h2 id="enrollment-errors-heading">There is a problem</h2>
+            <ul>
+                <?php foreach ($errors as $field => $message): ?>
+                    <li>
+                        <?php if (is_string($field)): ?>
+                            <a href="#<?= e($field) ?>" data-enrollment-error-link><?= e($message) ?></a>
+                        <?php else: ?>
+                            <?= e($message) ?>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
 
     <?php if (!$success): ?>
-
-    <p class="muted">Check the supporting documents you currently have.</p>
-    <form method="post" class="form-grid">
-        <p class="muted"><span class="student-required" aria-hidden="true">*</span> Required fields</p>
-
+    <form method="post" class="form-grid enrollment-form">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
 
-        <h2>1. Student Information</h2>
+        <h2>Enrollment Information</h2>
 
-        <label>
-            Full Name
-            <input type="text"
-                value="<?= e(trim(
-                    $student['first_name'] . ' ' .
-                    ($student['middle_name'] ? $student['middle_name'] . ' ' : '') .
-                    $student['last_name']
-                )) ?>"
-                readonly>
-        </label>
-
-        <label>
-            <span>Learner Reference Number (LRN)</span>
-            <input type="text" value="<?= e($studentLrn) ?>" readonly>
-            <small>From your student record. Contact the Registrar if your LRN is missing or incorrect.</small>
-        </label>
-
-        <label>
-            Date of Birth
-            <input type="text"
-                value="<?= e($student['birth_date'] ?? '') ?>"
-                readonly>
-        </label>
-
-        <label>
-            Contact Number
-            <input type="text"
-                value="<?= e($student['contact_number'] ?? '') ?>"
-                readonly>
-        </label>
-
-        <label>
-            Current Address
-            <textarea rows="2" readonly><?= e($student['current_address'] ?? '') ?></textarea>
-        </label>
-
-        <h2>2. Enrollment Information</h2>
-
-        <label>
-            School Year
-            <input type="text"
-                value="<?= e($schoolYear['school_year']) ?>"
-                readonly>
-        </label>
+        <p class="muted">School year <?= e($schoolYear['school_year']) ?>. Tick the documents you already have. You can submit even if some are missing.</p>
+        <p class="muted"><span class="student-required" aria-hidden="true">*</span> Required fields</p>
 
         <label>
             <span><span class="student-required" aria-hidden="true">*</span> Enrollment Type</span>
-            <select name="enrollment_type" required>
+            <select id="enrollment-type" name="enrollment_type" required <?= $errorAttributes('enrollment-type') ?>>
                 <option value="">Select enrollment type</option>
 
-                <?php foreach (['Incoming Grade 7', 'Returning', 'Transferee'] as $type): ?>
+                <?php foreach ($allowedTypes as $type): ?>
                     <option value="<?= e($type) ?>"
                         <?= $values['enrollment_type'] === $type ? 'selected' : '' ?>>
                         <?= e($type) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
+            <small>Choose Continuing Student if you already study at this school and are enrolling for the next school year.</small>
+            <?= $fieldError('enrollment-type') ?>
         </label>
 
         <label>
-            <span><span class="student-required" aria-hidden="true">*</span> Requested Grade Level</span>
-            <select name="requested_grade_level_id" required>
+            <span><span class="student-required" aria-hidden="true">*</span> Grade Level to Enroll</span>
+            <select id="requested-grade" name="requested_grade_level_id" required aria-describedby="enrollment-grade-hint<?= isset($errors['requested-grade']) ? ' requested-grade-error' : '' ?>" <?= isset($errors['requested-grade']) ? 'aria-invalid="true"' : '' ?>>
                 <option value="">Select grade level</option>
 
                 <?php foreach ($gradeLevels as $grade): ?>
@@ -425,80 +323,33 @@ require_once __DIR__ . '/../includes/header.php';
                     </option>
                 <?php endforeach; ?>
             </select>
+            <small id="enrollment-grade-hint" aria-live="polite"></small>
+            <?= $fieldError('requested-grade') ?>
         </label>
 
-        <h2>3. Special Program Scholarship</h2>
-        <?php if ($alreadyAppliedForScholarship): ?>
-            <p>You already submitted a scholarship application for this school year.
-                <a href="<?= BASE_URL ?>/student/my_applications.php">View My Applications</a>
-            </p>
-        <?php else: ?>
+        <details class="enrollment-record" <?= isset($errors['student-lrn']) ? 'open' : '' ?>>
+            <summary>Your student record · LRN <?= e($studentLrn ?: 'missing') ?></summary>
+            <p class="muted" id="student-lrn" tabindex="-1">Contact the registrar to correct your student record.</p>
+            <?= $fieldError('student-lrn') ?>
+            <dl>
+                <div><dt>Full Name</dt><dd><?= e(trim($student['first_name'] . ' ' . ($student['middle_name'] ?? '') . ' ' . $student['last_name'])) ?></dd></div>
+                <div><dt>Date of Birth</dt><dd><?= e($student['birth_date'] ?? '') ?></dd></div>
+                <div><dt>Contact Number</dt><dd><?= e($student['contact_number'] ?? '') ?></dd></div>
+                <div><dt>Current Address</dt><dd><?= e($student['current_address'] ?? '') ?></dd></div>
+            </dl>
+        </details>
 
-        <p>
-            Are you applying for a special program scholarship?
-        </p>
+        <h2>Supporting Documents</h2>
 
-        <div class="radio-options">
-
-            <label class="radio-option">
-                <input type="radio"
-                    name="scholarship"
-                    value="Yes"
-                    <?= $values['scholarship'] === 'Yes' ? 'checked' : '' ?>>
-                <span>Yes</span>
-            </label>
-
-            <label class="radio-option">
-                <input type="radio"
-                    name="scholarship"
-                    value="No"
-                    <?= $values['scholarship'] === 'No' ? 'checked' : '' ?>>
-                <span>No</span>
-            </label>
-
-        </div>
-
-        <div id="scholarship-fields"
-            class="<?= $values['scholarship'] === 'Yes' ? '' : 'is-hidden' ?>" >
-
-            <label>
-                Select Special Program
-
-                <select name="program_id" id="program_id">
-                    <option value="">Select a program</option>
-
-                    <?php foreach ($programs as $program): ?>
-                        <option value="<?= (int) $program['program_id'] ?>"
-                            <?= $values['program_id'] === (string) $program['program_id'] ? 'selected' : '' ?>>
-                            <?= e($program['program_name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-
-                </select>
-            </label>
-
-            <p class="muted">
-                Your scholarship application will be reviewed separately
-                from your enrollment application.
-            </p>
-
-        </div>
-        <?php endif; ?>
-
-        <h2>4. Required Supporting Documents</h2>
-
-        <p class="muted">
-            Check the supporting documents you currently have. You may leave
-            documents unchecked if you do not have them yet.
-        </p>
-
-        <div class="document-checklist">
+        <?= $fieldError('document-checklist') ?>
+        <div class="document-checklist" role="group" aria-label="Supporting documents you have">
             <?php foreach ($requiredDocuments as $index => $document): ?>
                 <?php $isSelected = in_array((string) $index, $values['available_documents'], true); ?>
 
                 <div class="document-checklist-item">
                     <label class="document-checkbox">
                         <input type="checkbox"
+                            <?= $index === array_key_first($requiredDocuments) ? 'id="document-checklist" ' . $errorAttributes('document-checklist') : '' ?>
                             name="available_documents[]"
                             value="<?= $index ?>"
                             <?= $isSelected ? 'checked' : '' ?>>
@@ -523,40 +374,16 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    const scholarshipOptions = document.querySelectorAll(
-        'input[name="scholarship"]'
-    );
-
-    const scholarshipFields = document.getElementById(
-        'scholarship-fields'
-    );
-
-    if (!scholarshipFields) return;
-
-    const programSelect = document.getElementById('program_id');
-
-    function updateScholarshipFields() {
-
-        const selected = document.querySelector(
-            'input[name="scholarship"]:checked'
-        );
-
-        const showFields = selected && selected.value === 'Yes';
-
-        scholarshipFields.style.display = showFields ? 'block' : 'none';
-
-        if (programSelect) {
-            programSelect.required = !!showFields;
-        }
-    }
-
-    scholarshipOptions.forEach(function (option) {
-        option.addEventListener('change', updateScholarshipFields);
+    document.getElementById('enrollment-errors')?.focus();
+    document.querySelectorAll('[data-enrollment-error-link]').forEach(function (link) {
+        link.addEventListener('click', function (event) {
+            const field = document.getElementById(link.hash.slice(1));
+            if (field) {
+                event.preventDefault();
+                field.focus();
+            }
+        });
     });
-
-    updateScholarshipFields();
-
-
 });
 </script>
 

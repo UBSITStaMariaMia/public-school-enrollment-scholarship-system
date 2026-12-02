@@ -14,11 +14,7 @@ $requiredDocuments = [
     'Good Moral Certificate'
 ];
 
-$allowedTypes = [
-    'Incoming Grade 7',
-    'Returning',
-    'Transferee'
-];
+$allowedTypes = require __DIR__ . '/../includes/enrollment_types.php';
 
 /* Get the student's ID and registered LRN */
 $studentQuery = $pdo->prepare(
@@ -91,6 +87,8 @@ $gradeQuery = $pdo->query(
 );
 
 $gradeLevels = $gradeQuery->fetchAll();
+require_once __DIR__ . '/../includes/continuing_enrollment_grade.php';
+$continuingGradeId = continuing_enrollment_grade($pdo, $studentId, $application['school_year'], $gradeLevels);
 
 /* Get existing supporting documents */
 $documentQuery = $pdo->prepare(
@@ -159,6 +157,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* Validate grade level */
+    if ($values['enrollment_type'] === 'Continuing Student') {
+        $values['requested_grade_level_id'] = (string) $continuingGradeId;
+    }
     $selectedGrade = null;
 
     foreach ($gradeLevels as $grade) {
@@ -169,7 +170,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$selectedGrade) {
-        $errors[] = 'Select a valid grade level.';
+        $errors[] = $values['enrollment_type'] === 'Continuing Student'
+            ? 'Your next grade could not be determined. Contact the registrar before saving.'
+            : 'Select a valid grade level.';
     } elseif ($values['enrollment_type'] === 'Incoming Grade 7' && (int) $selectedGrade['grade_level'] !== 7) {
         $errors[] = 'Incoming Grade 7 applications must request Grade 7.';
     }
@@ -421,9 +424,9 @@ require_once __DIR__ . '/../includes/header.php';
             </label>
 
             <label>
-                <span><span class="student-required" aria-hidden="true">*</span> Requested Grade Level</span>
+                <span><span class="student-required" aria-hidden="true">*</span> Grade Level to Enroll</span>
 
-                <select name="requested_grade_level_id" required>
+                <select name="requested_grade_level_id" required aria-describedby="enrollment-grade-hint">
                     <option value="">Select grade level</option>
 
                     <?php foreach ($gradeLevels as $grade): ?>
@@ -434,6 +437,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
 
                 </select>
+                <small id="enrollment-grade-hint" aria-live="polite"></small>
             </label>
 
             <h2>2. Supporting Documents</h2>

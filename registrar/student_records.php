@@ -982,6 +982,10 @@ require_once __DIR__ . '/../includes/header.php';
 
     }
 
+    .records-profile-edit {
+        margin-block-start: 20px;
+    }
+
     .records-profile-actions {
         display: flex;
         align-items: center;
@@ -1300,6 +1304,9 @@ require_once __DIR__ . '/../includes/header.php';
 
         </div>
 
+        <div class="records-profile-edit">
+            <a class="button button-outline" href="<?= BASE_URL ?>/registrar/student_profile.php?student_id=<?= (int) $selectedStudentId ?>&amp;edit=1">Edit Profile</a>
+        </div>
     </section>
 
     <div class="records-workspace-grid">

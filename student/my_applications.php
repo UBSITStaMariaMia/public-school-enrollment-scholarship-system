@@ -33,12 +33,15 @@ $applicationQuery = $pdo->prepare(
         ea.school_year_id,
         ea.requested_grade_level_id,
         sy.school_year,
-        gl.grade_level
+        gl.grade_level,
+        sec.section_name
      FROM enrollment_applications ea
      INNER JOIN school_years sy
         ON ea.school_year_id = sy.school_year_id
      INNER JOIN grade_levels gl
         ON ea.requested_grade_level_id = gl.grade_level_id
+     LEFT JOIN sections sec
+        ON ea.assigned_section_id = sec.section_id
      WHERE ea.student_id = :student_id
      ORDER BY ea.application_id DESC'
 );
@@ -185,9 +188,16 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <div class="detail-item">
-                        <small>Requested Grade Level</small>
+                        <small><?= $application['application_status'] === 'Approved' && $application['section_name'] ? 'Confirmed Grade Level' : 'Grade Level to Enroll' ?></small>
                         <strong>Grade <?= e($application['grade_level']) ?></strong>
                     </div>
+
+                    <?php if ($application['application_status'] === 'Approved' && $application['section_name']): ?>
+                        <div class="detail-item">
+                            <small>Assigned Section</small>
+                            <strong><?= e($application['section_name']) ?></strong>
+                        </div>
+                    <?php endif; ?>
 
                     <div class="detail-item">
                         <small>LRN</small>

@@ -19,11 +19,11 @@ $isTeacher = $user && $roleName === 'Teacher';
 $currentPage = basename($_SERVER['PHP_SELF'] ?? '');
 $isFirstLoginPage = $currentPage === 'change_password.php' && !empty($user['must_change_password']);
 $showPortalNavigation = !$isFirstLoginPage && ($user || !in_array($currentPage, ['index.php', 'register.php', 'login.php'], true));
-$isAccountPage = $isStudent && in_array(
+$isAccountPage = ($isRegistrar && $currentPage === 'student_profile.php') || ($isStudent && in_array(
     $currentPage,
     ['settings.php', 'profile.php', 'change_password.php'],
     true
-);
+));
 
 function header_link_active(string $page, array $pages): string
 {
@@ -39,13 +39,30 @@ function header_link_active(string $page, array $pages): string
 
     <title><?= e($pageTitle) ?> | Baguio City National High School Portal</title>
 
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=22">
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=3">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=25">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=6">
 </head>
 
 <body class="portal-layout <?= $showPortalNavigation ? 'portal-navigation' : '' ?> <?= $isStudent ? 'student-portal' : '' ?> <?= $isAdmin ? 'admin-portal' : '' ?> <?= $isRegistrar ? 'registrar-portal' : '' ?> <?= $isTeacher ? 'teacher-portal' : '' ?> <?= $user && $showPortalNavigation ? 'has-role-sidebar' : '' ?> <?= $isFirstLoginPage ? 'first-login-page' : '' ?> <?= $isAccountPage ? 'account-page' : '' ?> <?= (!$user && in_array($currentPage, ['index.php', 'register.php', 'login.php'], true)) ? 'public-auth-page' : '' ?>">
 <a class="portal-skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
+
+    <?php if ($showPortalNavigation): ?>
+        <div class="header-actions">
+            <button
+                type="button"
+                class="menu-toggle"
+                id="menuToggle"
+                aria-label="Open navigation menu"
+                aria-controls="mainSidebar"
+                aria-expanded="false"
+            >
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    <?php endif; ?>
 
     <!-- SCHOOL BRAND -->
     <a
@@ -59,7 +76,7 @@ function header_link_active(string $page, array $pages): string
             alt="Baguio City National High School Logo"
         >
 
-        <span>Baguio City National High School Portal</span>
+        <span>Baguio City National High School <span class="brand-portal-label">Portal</span></span>
     </a>
 
 <?php if ($showPortalNavigation): ?>
@@ -74,25 +91,6 @@ function header_link_active(string $page, array $pages): string
         <?php endif; ?>
     </nav>
 
-
-    <!-- HEADER ACTIONS -->
-    <div class="header-actions">
-
-        <!-- HAMBURGER BUTTON -->
-        <button
-            type="button"
-            class="menu-toggle"
-            id="menuToggle"
-            aria-label="Open navigation menu"
-            aria-controls="mainSidebar"
-            aria-expanded="false"
-        >
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-
-    </div>
 <?php endif; ?>
 
 </header>

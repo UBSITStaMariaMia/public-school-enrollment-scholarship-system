@@ -2309,6 +2309,19 @@ body.sidebar-open {
     background: #d7dbe1;
 }
 
+.student-profile-readonly .form-grid input:disabled {
+    background: #eef0f3;
+    border-color: #d7dbe1;
+    color: #505966;
+    -webkit-text-fill-color: #505966;
+    opacity: 1;
+}
+
+.student-profile-readonly .form-grid .phone-input-wrapper {
+    background: #eef0f3;
+    color: #505966;
+}
+
 /* LOGIN-FIRST LANDING PAGE */
 .login-landing {
     display: grid;
@@ -6800,6 +6813,63 @@ body.portal-layout {
 .student-settings-list a:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
+}
+
+.enrollment-record {
+    margin-block-start: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.enrollment-record summary {
+    color: var(--maroon);
+    cursor: pointer;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.enrollment-record dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 12px 16px;
+    margin-bottom: 0;
+}
+
+.enrollment-record dt {
+    font-weight: 650;
+}
+
+.enrollment-record dd {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+}
+
+#enrollment-errors h2 {
+    margin: 0;
+    color: inherit;
+}
+
+#enrollment-errors ul {
+    margin-bottom: 0;
+}
+
+#enrollment-errors a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.enrollment-field-error {
+    color: #a12622;
+    font-weight: 650;
+}
+
+.enrollment-form [aria-invalid="true"] {
+    border-color: #a12622;
+}
+
+.enrollment-form .document-checkbox {
+    min-height: 44px;
 }
 
 .student-application-summary {

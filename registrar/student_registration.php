@@ -749,6 +749,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if (!$success): ?>
 
         <h1>Student Registration</h1>
+        <p class="muted">Create the student’s portal account here. The student selects their grade level when they submit New Enrollment.</p>
     <?php endif; ?>
 
     <?php if ($success): ?>
@@ -763,6 +764,7 @@ require_once __DIR__ . '/../includes/header.php';
             <dd><code><?= e($temporaryPassword) ?></code></dd>
         </dl>
         <p>Give these login details privately to the student. They must change their password at first login.</p>
+        <p>After signing in, the student can open New Enrollment and select the grade level they want to enroll in.</p>
         <a class="button button-primary" href="<?= BASE_URL ?>/registrar/student_registration.php">Register another student</a>
 
     <?php endif; ?>
