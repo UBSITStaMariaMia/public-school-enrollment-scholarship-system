@@ -48,7 +48,7 @@ require_once __DIR__.'/../includes/header.php';
         <form method="post" class="form-grid two-columns">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <label>Approved Scholar
-                <select name="scholarship_application_id" required>
+                <select name="scholarship_application_id" required data-live-region="Approved scholarship applicants">
                     <option value="">Select scholar</option>
                     <?php foreach ($approved as $scholar): ?>
                         <option value="<?= (int) $scholar['scholarship_application_id'] ?>" <?= (int) $scholar['scholarship_application_id'] === $selectedScholar ? 'selected' : '' ?>>
@@ -81,7 +81,7 @@ require_once __DIR__.'/../includes/header.php';
         </form>
     <?php else: ?>
         <h2>Approved Scholars</h2>
-        <div class="table-responsive">
+        <div class="table-responsive" data-live-region="Approved scholars">
             <table class="portal-row-table">
                 <thead><tr><th scope="col">Scholar</th><th scope="col">Program</th><th scope="col">School Year</th><th scope="col">Participation</th><th scope="col">Renewal</th><th scope="col">Last Monitored</th><th scope="col">Actions</th></tr></thead>
                 <tbody>
@@ -103,7 +103,7 @@ require_once __DIR__.'/../includes/header.php';
         </div>
         <details>
             <summary>Monitoring History</summary>
-            <div class="table-responsive">
+            <div class="table-responsive" data-live-region="Monitoring history">
                 <table class="portal-row-table">
                     <thead><tr><th scope="col">Date</th><th scope="col">Scholar</th><th scope="col">Program</th><th scope="col">Participation</th><th scope="col">Renewal</th><th scope="col">Notes</th></tr></thead>
                     <tbody>

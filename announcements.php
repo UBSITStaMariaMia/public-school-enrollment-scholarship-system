@@ -201,6 +201,7 @@ require_once __DIR__ . '/includes/header.php';
             <?= $announcementUser ? 'Announcements' : 'Public Announcements' ?>
         </h1>
 
+    <div data-live-region="Announcements">
         <?php if (!empty($announcements)): ?>
             <div class="public-announcements-list">
                 <?php foreach ($announcements as $announcement): ?>
@@ -231,6 +232,7 @@ require_once __DIR__ . '/includes/header.php';
                 </p>
             </div>
         <?php endif; ?>
+    </div>
     </section>
 </div>
 

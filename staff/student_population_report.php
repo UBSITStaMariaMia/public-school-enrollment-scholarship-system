@@ -177,7 +177,7 @@ require_once __DIR__ . '/../includes/header.php';
         <label>
             School Year
 
-            <select name="school_year_id">
+            <select data-live-region="Population report school years" name="school_year_id">
 
                 <?php foreach ($yearList as $year): ?>
 
@@ -206,6 +206,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     </form>
 
+    <div data-live-region="Student population report">
     <h2>
         1. Enrolled Students by Grade Level
         (<?php echo e($selectedYearName); ?>)
@@ -352,6 +353,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     </div>
 
+    </div>
 </section>
 
 <?php

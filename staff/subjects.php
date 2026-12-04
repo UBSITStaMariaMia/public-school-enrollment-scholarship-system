@@ -8,8 +8,11 @@ require_once __DIR__ . '/../includes/teacher_roster.php';
 $pageTitle = 'Subject Management';
 $user = current_user();
 
-$success = $_SESSION['subject_management_success'] ?? '';
-unset($_SESSION['subject_management_success']);
+$success = '';
+if (!is_portal_live_refresh()) {
+    $success = $_SESSION['subject_management_success'] ?? '';
+    unset($_SESSION['subject_management_success']);
+}
 $subjectPath = $user['role_name'] === 'Teacher' ? '/teacher/subjects.php' : '/staff/subjects.php';
 $error = '';
 
@@ -376,6 +379,7 @@ require_once __DIR__ . '/../includes/header.php';
         </p>
     <?php endif; ?>
 
+    <div data-live-region="Subject student options">
     <?php if (!$students): ?>
         <p>No students are available for subject management.</p>
     <?php else: ?>
@@ -402,11 +406,12 @@ require_once __DIR__ . '/../includes/header.php';
         </button>
     </form>
     <?php endif; ?>
+    </div>
 </section>
 
 <?php if ($selectedStudent): ?>
 
-    <section class="form-card subject-management-card">
+    <section class="form-card subject-management-card" data-live-region="Subject student information">
         <h2>Student Information</h2>
 
         <div class="student-information-grid">
@@ -458,7 +463,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="student_id"
                            value="<?= (int) $selectedStudent['student_id'] ?>">
 
-                    <div class="subject-checklist">
+                    <div class="subject-checklist" data-live-region="Available subjects">
                         <?php foreach ($availableSubjects as $subject): ?>
                             <label class="subject-checklist-item">
                                 <input
@@ -491,7 +496,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php endif; ?>
 
-    <section class="form-card subject-management-card">
+    <section class="form-card subject-management-card" data-live-region="Assigned subjects">
         <h2>Currently Assigned Subjects</h2>
 
         <p class="muted">

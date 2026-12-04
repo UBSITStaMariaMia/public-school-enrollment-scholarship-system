@@ -127,7 +127,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 </section>
 
-<section class="form-card">
+<section class="form-card" data-live-region="Staff search results">
 
     <div class="section-heading staff-records-heading">
 

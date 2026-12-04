@@ -371,7 +371,7 @@ require_once __DIR__ . '/header.php';
             </div>
         <?php endforeach; ?>
 
-        <form method="post" class="form-grid">
+        <form method="post" class="form-grid"<?= !$isEditing ? ' data-live-region="Student profile"' : '' ?>>
 
             <?php if ($isEditing): ?>
                 <input

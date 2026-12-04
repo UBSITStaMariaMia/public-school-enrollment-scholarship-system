@@ -4,8 +4,11 @@ require_role('School Registrar');
 
 $pageTitle = 'Section Management';
 $error = '';
-$success = $_SESSION['section_feedback'] ?? '';
-unset($_SESSION['section_feedback']);
+$success = '';
+if (!is_portal_live_refresh()) {
+    $success = $_SESSION['section_feedback'] ?? '';
+    unset($_SESSION['section_feedback']);
+}
 
 $editingSection = null;
 $search = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 100) : '';
@@ -319,7 +322,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="table-search-panel">
                     <h3 class="table-search-panel-title">Filter results</h3>
                     <label>School year
-                        <select name="year">
+                        <select name="year" data-live-region="Section school years">
                             <option value="">All school years</option>
                             <?php foreach ($years as $year): ?>
                                 <option value="<?= (int) $year['school_year_id'] ?>"
@@ -338,6 +341,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </form>
 
+    <div data-live-region="Section results">
     <p class="muted" id="section-results"><?= count($sections) ?> <?= count($sections) === 1 ? 'section' : 'sections' ?> found</p>
 
     <div class="table-responsive">
@@ -401,6 +405,7 @@ require_once __DIR__ . '/../includes/header.php';
             </tbody>
         </table>
     </div>
+    </div>
     <?php endif; ?>
 </section>
 
@@ -417,11 +422,11 @@ require_once __DIR__ . '/../includes/header.php';
     <script>
         const sectionInUseDialog = document.getElementById('sectionInUseDialog');
         const sectionInUseMessage = document.getElementById('sectionInUseMessage');
-        document.querySelectorAll('[data-section-in-use]').forEach(function (button) {
-            button.addEventListener('click', function () {
-                sectionInUseMessage.textContent = button.dataset.sectionInUse;
-                sectionInUseDialog.showModal();
-            });
+        document.addEventListener('click', function (event) {
+            const button = event.target.closest('[data-section-in-use]');
+            if (!button) return;
+            sectionInUseMessage.textContent = button.dataset.sectionInUse;
+            sectionInUseDialog.showModal();
         });
     </script>
 <?php endif; ?>

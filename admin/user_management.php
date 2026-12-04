@@ -20,13 +20,11 @@ $managedRoles = [
     'Scholarship Coordinator'
 ];
 
-$message = $_SESSION['user_management_message'] ?? '';
-$messageType = $_SESSION['user_management_type'] ?? '';
-
-unset(
-    $_SESSION['user_management_message'],
-    $_SESSION['user_management_type']
-);
+$message = '';
+if (!is_portal_live_refresh()) {
+    $message = $_SESSION['user_management_message'] ?? '';
+    unset($_SESSION['user_management_message'], $_SESSION['user_management_type']);
+}
 
 $errors = [];
 $showCreateForm = isset($_GET['new']);
@@ -783,6 +781,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </form>
 
+    <div data-live-region="Staff accounts">
         <?php if (!$staffAccounts): ?>
 
             <p><?= $listQuery ? 'No staff accounts match these filters.' : 'No staff accounts have been created yet.' ?></p>
@@ -902,6 +901,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
         <?php endif; ?>
+    </div>
     <?php endif; ?>
 </section>
 

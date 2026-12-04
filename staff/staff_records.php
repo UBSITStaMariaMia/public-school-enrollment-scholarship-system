@@ -8,8 +8,11 @@ $pageTitle = 'Staff Records Management';
 
 $admin = current_user();
 
-$success = $_SESSION['staff_records_success'] ?? '';
-unset($_SESSION['staff_records_success']);
+$success = '';
+if (!is_portal_live_refresh()) {
+    $success = $_SESSION['staff_records_success'] ?? '';
+    unset($_SESSION['staff_records_success']);
+}
 
 $error = '';
 
@@ -651,7 +654,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="form-group">
             <label for="user_id">Select Staff Account</label>
 
-            <select name="user_id" id="user_id" required>
+            <select data-live-region="Staff account options" name="user_id" id="user_id" required>
                 <option value="">-- Select Staff Account --</option>
 
                 <?php foreach ($staffUsers as $staff): ?>
@@ -927,7 +930,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="form-group">
                         <label for="section_id">Select Section</label>
 
-                        <select name="section_id" id="section_id" required>
+                        <select data-live-region="Available section assignments" name="section_id" id="section_id" required>
                             <option value="">-- Select Section --</option>
 
                             <?php foreach ($availableSections as $section): ?>
@@ -1008,7 +1011,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <?php endif; ?>
 
-<section class="form-card">
+<section class="form-card" data-live-region="Staff directory">
     <h2>Staff Directory</h2>
 
     <p>List of existing staff accounts and their employee information.</p>

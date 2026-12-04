@@ -39,8 +39,9 @@ function header_link_active(string $page, array $pages): string
 
     <title><?= e($pageTitle) ?> | Baguio City National High School Portal</title>
 
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=25">
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=6">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=33">
+    <script src="<?= BASE_URL ?>/assets/js/desktop_readability.js?v=4" defer></script>
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=9">
 </head>
 
 <body class="portal-layout <?= $showPortalNavigation ? 'portal-navigation' : '' ?> <?= $isStudent ? 'student-portal' : '' ?> <?= $isAdmin ? 'admin-portal' : '' ?> <?= $isRegistrar ? 'registrar-portal' : '' ?> <?= $isTeacher ? 'teacher-portal' : '' ?> <?= $user && $showPortalNavigation ? 'has-role-sidebar' : '' ?> <?= $isFirstLoginPage ? 'first-login-page' : '' ?> <?= $isAccountPage ? 'account-page' : '' ?> <?= (!$user && in_array($currentPage, ['index.php', 'register.php', 'login.php'], true)) ? 'public-auth-page' : '' ?>">
@@ -191,14 +192,19 @@ document.addEventListener('DOMContentLoaded', function () {
     const desktopNavigation = window.matchMedia('(min-width: 700px)');
     const compactToggle = document.getElementById('sidebarCompactToggle');
 
+    function hasDockedNavigation() {
+        return desktopNavigation.matches || document.documentElement.hasAttribute('data-portal-zoom-ceiling');
+    }
+
     function syncNavigation() {
         closeMainSidebar();
-        mainSidebar.inert = !desktopNavigation.matches;
-        mainSidebar.setAttribute('aria-hidden', String(!desktopNavigation.matches));
+        mainSidebar.inert = !hasDockedNavigation();
+        mainSidebar.setAttribute('aria-hidden', String(!hasDockedNavigation()));
     }
 
     if (mainSidebar) {
         desktopNavigation.addEventListener('change', syncNavigation);
+        document.addEventListener('portal:zoom-mode-changed', syncNavigation);
         syncNavigation();
     }
 
@@ -229,7 +235,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function openMainSidebar() {
-        if (!mainSidebar || !mainSidebarOverlay || desktopNavigation.matches) return;
+        if (!mainSidebar || !mainSidebarOverlay || hasDockedNavigation()) return;
 
         mainSidebar.inert = false;
         mainSidebar.classList.add('active');
@@ -248,13 +254,13 @@ document.addEventListener('DOMContentLoaded', function () {
     function closeMainSidebar() {
         if (!mainSidebar || !mainSidebarOverlay) return;
 
-        const restoreFocus = !desktopNavigation.matches && mainSidebar.contains(document.activeElement);
+        const restoreFocus = !hasDockedNavigation() && mainSidebar.contains(document.activeElement);
         if (restoreFocus && menuToggle) menuToggle.focus();
-        mainSidebar.inert = !desktopNavigation.matches;
+        mainSidebar.inert = !hasDockedNavigation();
         mainSidebar.classList.remove('active');
         mainSidebarOverlay.classList.remove('active');
 
-        mainSidebar.setAttribute('aria-hidden', String(!desktopNavigation.matches));
+        mainSidebar.setAttribute('aria-hidden', String(!hasDockedNavigation()));
         mainSidebarOverlay.setAttribute('aria-hidden', 'true');
 
         if (menuToggle) {

@@ -49,6 +49,7 @@ require_once __DIR__ . '/../includes/header.php';
 <section class="form-card form-card-wide">
     <h1>Scholarship Application Status</h1>
 
+    <div data-live-region="Scholarship application status">
     <?php if (!$applications): ?>
         <div class="empty-state">
             <h2>No Scholarship Applications</h2>
@@ -83,6 +84,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         <?php endforeach; ?>
     <?php endif; ?>
+    </div>
 </section>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

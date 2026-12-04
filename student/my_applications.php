@@ -129,6 +129,7 @@ require_once __DIR__ . '/../includes/header.php';
         <p class="success-message" role="status">Enrollment application updated.</p>
     <?php endif; ?>
 
+    <div data-live-region="My applications">
     <h2 class="application-section-title">Enrollment Applications</h2>
 
     <?php if (empty($applications)): ?>
@@ -319,6 +320,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php endif; ?>
 
+    </div>
 </section>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

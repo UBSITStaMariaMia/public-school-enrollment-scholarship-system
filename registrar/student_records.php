@@ -1107,7 +1107,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     return $gradeFilter === '' || (string) $section['grade_level'] === $gradeFilter;
                                 });
                                 ?>
-                                <select id="section_filter" name="section">
+                                <select data-live-region="Student record section filters" id="section_filter" name="section">
                                     <option value=""><?= $availableSections ? 'All sections' : 'No sections for this grade' ?></option>
                                     <?php foreach ($availableSections as $section): ?>
                                         <option value="<?= (int) $section['section_id'] ?>"
@@ -1127,7 +1127,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </form>
 
-        <div id="student-results">
+        <div id="student-results" data-live-region="Student results">
             <h2>Student results</h2>
             <p class="muted">
                 <?php if ($filteredCount): ?>
@@ -1199,7 +1199,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <?php if ($selectedStudent && !$isAttendanceHistory): ?>
 
-    <section class="form-card records-student-card" id="student-record">
+    <section class="form-card records-student-card" id="student-record" data-live-region="Student profile summary">
 
         <div class="records-section-heading">
 
@@ -1311,7 +1311,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="records-workspace-grid">
 
-        <section class="form-card records-management-card">
+        <section class="form-card records-management-card" data-live-region="Attendance summary">
 
             <h2>Attendance Summary</h2>
 
@@ -1364,7 +1364,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     </div>
 
-    <section class="form-card records-table-card">
+    <section class="form-card records-table-card" data-live-region="Grade records">
 
         <div class="records-section-heading">
 
@@ -1456,7 +1456,7 @@ require_once __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <?php if ($selectedStudent && $isAttendanceHistory): ?>
-    <section class="form-card records-table-card">
+    <section class="form-card records-table-card" data-live-region="Attendance history">
 
         <div class="records-section-heading">
 

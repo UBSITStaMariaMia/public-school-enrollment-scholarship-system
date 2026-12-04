@@ -19,23 +19,22 @@
         rosterDocument?.documentElement.style.setProperty('--teacher-roster-zoom', zoom / 100);
     }
 
-    document.querySelectorAll('[data-teacher-roster]').forEach((link) => {
-        link.addEventListener('click', (event) => {
-            if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            opener = link;
-            const url = new URL(link.href);
-            url.searchParams.set('embedded', '1');
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('[data-teacher-roster]');
+        if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        opener = link;
+        const url = new URL(link.href);
+        url.searchParams.set('embedded', '1');
 
-            rosterDocument = null;
-            zoom = 100;
-            applyZoom();
-            print.disabled = true;
-            frame.hidden = true;
-            loading.hidden = false;
-            frame.src = url.href;
-            dialog.showModal();
-        });
+        rosterDocument = null;
+        zoom = 100;
+        applyZoom();
+        print.disabled = true;
+        frame.hidden = true;
+        loading.hidden = false;
+        frame.src = url.href;
+        dialog.showModal();
     });
 
     frame.addEventListener('load', () => {

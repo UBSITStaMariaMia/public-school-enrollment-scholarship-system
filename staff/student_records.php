@@ -14,8 +14,11 @@ $recordsPath = $isAdmin ? '/staff/student_records.php' : '/teacher/student_recor
 $sectionFilter = $isAdmin ? 0 : (int) filter_var($_GET['section'] ?? 0, FILTER_VALIDATE_INT);
 $sectionQuery = $sectionFilter > 0 ? 'section=' . $sectionFilter . '&' : '';
 
-$success = $_SESSION['records_success'] ?? '';
-unset($_SESSION['records_success']);
+$success = '';
+if (!is_portal_live_refresh()) {
+    $success = $_SESSION['records_success'] ?? '';
+    unset($_SESSION['records_success']);
+}
 
 $error = '';
 $gradingPeriods = [
@@ -611,6 +614,7 @@ require_once __DIR__ . '/../includes/header.php';
         </p>
     <?php endif; ?>
 
+    <div data-live-region="Class roster and student options">
     <?php if (!$students): ?>
         <p>No students are available in this view.</p>
     <?php elseif ($sectionFilter > 0): ?>
@@ -665,6 +669,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </form>
     <?php endif; ?>
+    </div>
 </section>
 
 <?php if ($selectedStudent): ?>
@@ -719,7 +724,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="form-grid">
                     <div class="form-group">
                         <label for="grade_subject">Subject</label>
-                        <select name="subject_id" id="grade_subject" required>
+                        <select data-live-region="Grade subject options" name="subject_id" id="grade_subject" required>
                             <option value="">Select Subject</option>
 
                             <?php foreach ($assignedSubjects as $subject): ?>
@@ -788,7 +793,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="form-grid">
                     <div class="form-group">
                         <label for="attendance_subject">Subject</label>
-                        <select name="subject_id" id="attendance_subject" required>
+                        <select data-live-region="Attendance subject options" name="subject_id" id="attendance_subject" required>
                             <option value="">Select Subject</option>
 
                             <?php foreach ($assignedSubjects as $subject): ?>
@@ -854,7 +859,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php endif; ?>
 
-    <section class="form-card">
+    <section class="form-card" data-live-region="Grade records">
         <h2>Grade Records</h2>
 
         <?php if ($gradeRecords): ?>
@@ -890,7 +895,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </section>
 
-    <section class="form-card">
+    <section class="form-card" data-live-region="Attendance records">
         <h2>Attendance Records</h2>
 
         <?php if ($attendanceRecords): ?>

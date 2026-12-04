@@ -140,7 +140,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div>
         <div class="renewal-section-title"><h2>Renewal Overview</h2><span class="muted">Latest monitoring records</span></div>
-        <div class="renewal-overview">
+        <div class="renewal-overview" data-live-region="Renewal summary">
             <div class="renewal-stat"><span>Total Approved Scholars</span><strong><?= number_format((int) ($summary['total'] ?? 0)) ?></strong><small>Approved scholarship applications</small></div>
             <div class="renewal-stat eligible"><span>Eligible for Renewal</span><strong><?= number_format((int) ($summary['eligible'] ?? 0)) ?></strong><small>Qualified for next school year</small></div>
             <div class="renewal-stat ineligible"><span>Not Eligible</span><strong><?= number_format((int) ($summary['not_eligible'] ?? 0)) ?></strong><small>Does not meet renewal requirements</small></div>
@@ -167,22 +167,22 @@ require_once __DIR__ . '/../includes/header.php';
                     <h3 class="table-search-panel-title">Filter results</h3>
                     <div class="table-search-fields">
                         <label>School Year
-                            <select name="school_year"><option value="">All School Years</option>
+                            <select data-live-region="Renewal school years" name="school_year"><option value="">All School Years</option>
                                 <?php foreach ($schoolYears as $year): ?><option value="<?= (int) $year['school_year_id'] ?>" <?= $schoolYear === (int) $year['school_year_id'] ? 'selected' : '' ?>><?= e($year['school_year']) ?></option><?php endforeach; ?>
                             </select>
                         </label>
                         <label>Special Program
-                            <select name="program"><option value="">All Programs</option>
+                            <select data-live-region="Renewal programs" name="program"><option value="">All Programs</option>
                                 <?php foreach ($programs as $item): ?><option value="<?= (int) $item['program_id'] ?>" <?= $program === (int) $item['program_id'] ? 'selected' : '' ?>><?= e($item['program_name']) ?></option><?php endforeach; ?>
                             </select>
                         </label>
                         <label>Grade Level
-                            <select name="grade"><option value="">All Grades</option>
+                            <select data-live-region="Renewal grades" name="grade"><option value="">All Grades</option>
                                 <?php foreach ($grades as $item): ?><option value="<?= (int) $item['grade_level_id'] ?>" <?= $grade === (int) $item['grade_level_id'] ? 'selected' : '' ?>>Grade <?= e($item['grade_level']) ?></option><?php endforeach; ?>
                             </select>
                         </label>
                         <label>Section
-                            <select name="section"><option value="">All Sections</option>
+                            <select data-live-region="Renewal sections" name="section"><option value="">All Sections</option>
                                 <?php foreach ($sections as $item): ?><option value="<?= (int) $item['section_id'] ?>" <?= $section === (int) $item['section_id'] ? 'selected' : '' ?>><?= e($item['section_name']) ?></option><?php endforeach; ?>
                             </select>
                         </label>
@@ -207,7 +207,7 @@ require_once __DIR__ . '/../includes/header.php';
     </form>
     </div>
 
-    <div class="renewal-records">
+    <div class="renewal-records" data-live-region="Renewal records">
         <div class="renewal-records-head">
             <div><h2>Monitoring Records</h2><p><?= number_format(count($records)) ?> approved <?= count($records) === 1 ? 'scholar' : 'scholars' ?> found</p></div>
             <span class="renewal-approved-tag">Approved Applications Only</span>

@@ -328,10 +328,10 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <details class="enrollment-record" <?= isset($errors['student-lrn']) ? 'open' : '' ?>>
-            <summary>Your student record · LRN <?= e($studentLrn ?: 'missing') ?></summary>
+            <summary data-live-region="Enrollment learner reference number">Your student record · LRN <?= e($studentLrn ?: 'missing') ?></summary>
             <p class="muted" id="student-lrn" tabindex="-1">Contact the registrar to correct your student record.</p>
             <?= $fieldError('student-lrn') ?>
-            <dl>
+            <dl data-live-region="Enrollment student information">
                 <div><dt>Full Name</dt><dd><?= e(trim($student['first_name'] . ' ' . ($student['middle_name'] ?? '') . ' ' . $student['last_name'])) ?></dd></div>
                 <div><dt>Date of Birth</dt><dd><?= e($student['birth_date'] ?? '') ?></dd></div>
                 <div><dt>Contact Number</dt><dd><?= e($student['contact_number'] ?? '') ?></dd></div>

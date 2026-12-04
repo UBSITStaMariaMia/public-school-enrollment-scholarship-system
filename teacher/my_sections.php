@@ -19,8 +19,8 @@ $sections = $query->fetchAll();
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/teacher_roster.css">
-<section class="form-card">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/teacher_roster.css?v=2">
+<section class="form-card" data-live-region="Assigned sections">
     <h1>My Assigned Sections</h1>
     <?php if (!$sections): ?>
         <p>You have no assigned sections for the active school year.</p>
@@ -52,7 +52,6 @@ require __DIR__ . '/../includes/header.php';
         </div>
     <?php endif; ?>
 </section>
-<?php if ($sections): ?>
     <dialog id="teacher-roster-dialog" aria-labelledby="teacher-roster-title">
         <div class="teacher-roster-toolbar">
             <h2 id="teacher-roster-title">Class Roster</h2>
@@ -69,6 +68,5 @@ require __DIR__ . '/../includes/header.php';
         <p class="teacher-roster-loading" role="status" hidden>Loading roster…</p>
         <iframe title="Class Roster document" hidden></iframe>
     </dialog>
-    <script src="<?= BASE_URL ?>/assets/js/teacher_roster.js" defer></script>
-<?php endif; ?>
+    <script src="<?= BASE_URL ?>/assets/js/teacher_roster.js?v=2" defer></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

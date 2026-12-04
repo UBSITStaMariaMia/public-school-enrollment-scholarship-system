@@ -153,7 +153,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Assigned Subjects -->
-    <section class="records-card">
+    <section class="records-card" data-live-region="My subjects">
         <h2>My Subjects</h2>
 
         <?php if ($subjects): ?>
@@ -193,7 +193,7 @@ require_once __DIR__ . '/../includes/header.php';
     </section>
 
     <!-- Academic Grades -->
-    <section class="records-card">
+    <section class="records-card" data-live-region="My grades">
         <h2>My Grades</h2>
 
         <?php if ($grades): ?>
@@ -241,7 +241,7 @@ require_once __DIR__ . '/../includes/header.php';
     </section>
 
     <!-- Attendance Records -->
-    <section class="records-card">
+    <section class="records-card" data-live-region="My attendance">
         <h2>My Attendance</h2>
 
         <?php if ($attendance): ?>

@@ -7,10 +7,13 @@ $isReviewDetail = defined('ENROLLMENT_REVIEW_DETAIL');
 $reviewId = filter_var($_GET['application_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $pageTitle = $isReviewDetail ? 'Review Application and Documents' : 'Enrollment Review';
 $error = '';
-$success = $_SESSION['enrollment_review_feedback'] ?? '';
-unset($_SESSION['enrollment_review_feedback']);
+$success = '';
+if (!is_portal_live_refresh()) {
+    $success = $_SESSION['enrollment_review_feedback'] ?? '';
+    unset($_SESSION['enrollment_review_feedback']);
+}
 $savedReview = $_SESSION['enrollment_review_summary'] ?? [];
-$showSavedReview = $isReviewDetail && ($savedReview['id'] ?? null) === $reviewId;
+$showSavedReview = !is_portal_live_refresh() && $isReviewDetail && ($savedReview['id'] ?? null) === $reviewId;
 if ($showSavedReview) {
     unset($_SESSION['enrollment_review_summary']);
 }
@@ -833,7 +836,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <?php if (!$isReviewDetail): ?>
-    <nav class="application-status-links" aria-label="Enrollment application status">
+    <nav class="application-status-links" aria-label="Enrollment application status" data-live-region="Enrollment application counts">
         <?php foreach (array_merge([''], $allowedStatuses) as $quickStatus): ?>
             <?php
             $quickQuery = $queryParameters;
@@ -884,7 +887,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                         <div>
                             <label for="school-year-filter">School year</label>
-                            <select id="school-year-filter" name="school_year">
+                            <select id="school-year-filter" name="school_year" data-live-region="Enrollment school years">
                                 <option value="">All school years</option>
                                 <?php foreach ($schoolYears as $yearOption): ?>
                                     <option
@@ -899,7 +902,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                         <div>
                             <label for="registrar-grade-filter">Grade level</label>
-                            <select id="registrar-grade-filter" name="grade">
+                            <select id="registrar-grade-filter" name="grade" data-live-region="Enrollment grades">
                                 <option value="">All grade levels</option>
                                 <?php foreach ($gradeLevels as $grade): ?>
                                     <option value="<?= (int) $grade['grade_level_id'] ?>"
@@ -932,6 +935,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </form>
 
+    <div data-live-region="Enrollment application results">
     <div class="review-results-heading" id="enrollment-applications">
         <h2>Enrollment Applications</h2>
         <span class="review-result-count">
@@ -1082,7 +1086,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                             <label>
                                 Assign section
-                                <select name="assigned_section_id">
+                                <select name="assigned_section_id" data-live-region="Section enrollment counts">
                                     <option value="">No section assigned</option>
                                     <?php foreach ($sections as $section): ?>
                                         <?php
@@ -1145,6 +1149,10 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </div>
 
+    <?php endif; ?>
+
+    <?php if (!$isReviewDetail): ?>
+    </div>
     <?php endif; ?>
 
 </section>

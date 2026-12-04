@@ -210,6 +210,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php if ($error): ?><p class="error-message"><?= e($error) ?></p><?php endif; ?>
 
+    <div data-live-region="Scholarship application and available programs">
     <?php if ($existingApplication): ?>
         <?php
         $status = $existingApplication['application_status'];
@@ -279,6 +280,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="empty-state"><h3>No Active School Year</h3><p class="muted">Scholarship applications are currently unavailable because no school year is marked as active. Please contact the school.</p></div>
     <?php endif; ?>
     <?php endif; ?>
+    </div>
 </section>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

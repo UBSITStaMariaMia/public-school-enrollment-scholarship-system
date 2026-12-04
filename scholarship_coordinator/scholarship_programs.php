@@ -104,7 +104,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
 
-    <div class="table-responsive scholarship-program-table-wrap">
+    <div class="table-responsive scholarship-program-table-wrap" data-live-region="Scholarship programs">
         <table class="scholarship-program-table">
             <thead>
                 <tr>

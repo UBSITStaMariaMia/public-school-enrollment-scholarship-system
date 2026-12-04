@@ -61,3 +61,9 @@ function dashboard_path_for_role(string $role): string
         default => '/staff/dashboard.php',
     };
 }
+
+function is_portal_live_refresh(): bool
+{
+    return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+        && ($_SERVER['HTTP_X_PORTAL_REFRESH'] ?? '') === '1';
+}

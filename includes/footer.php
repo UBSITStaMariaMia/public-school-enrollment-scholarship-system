@@ -21,7 +21,8 @@
     </dialog>
     <script src="<?= BASE_URL ?>/assets/js/delete_confirmation.js?v=2" defer></script>
 <?php endif; ?>
-<script src="<?= BASE_URL ?>/assets/js/responsive_tables.js?v=2" defer></script>
+<script src="<?= BASE_URL ?>/assets/js/live_regions.js?v=2" defer></script>
+<script src="<?= BASE_URL ?>/assets/js/responsive_tables.js?v=3" defer></script>
 <script src="<?= BASE_URL ?>/assets/js/print_report.js" defer></script>
 </body>
 </html>

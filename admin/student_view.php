@@ -197,6 +197,7 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
 </section>
 
 
+    <div data-live-region="Student record details">
 <section class="form-card">
 
     <h2>Account Information</h2>
@@ -562,4 +563,5 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
 
 </section>
 
+    </div>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

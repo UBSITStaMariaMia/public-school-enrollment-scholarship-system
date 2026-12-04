@@ -784,7 +784,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     </div>
 
-    <div class="masterlist-stats">
+    <div class="masterlist-stats" data-live-region="Scholar masterlist totals">
 
         <div class="masterlist-stat">
             <span>Total Scholar Records</span>
@@ -833,7 +833,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <h3 class="table-search-panel-title">Filter results</h3>
                     <div class="table-search-fields">
                         <label>School Year
-                            <select name="school_year">
+                            <select data-live-region="Masterlist school years" name="school_year">
                                 <option value="">All School Years</option>
 
                                 <?php foreach ($schoolYears as $year): ?>
@@ -849,7 +849,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </label>
 
                         <label>Scholarship Program
-                            <select name="program">
+                            <select data-live-region="Masterlist programs" name="program">
                                 <option value="">All Programs</option>
 
                                 <?php foreach ($programs as $program): ?>
@@ -865,7 +865,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </label>
 
                         <label>Grade Level
-                            <select name="grade">
+                            <select data-live-region="Masterlist grades" name="grade">
                                 <option value="">All Grades</option>
 
                                 <?php foreach ($grades as $grade): ?>
@@ -881,7 +881,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </label>
 
                         <label>Section
-                            <select name="section">
+                            <select data-live-region="Masterlist sections" name="section">
                                 <option value="">All Sections</option>
 
                                 <?php foreach ($sections as $section): ?>
@@ -924,7 +924,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </form>
 
-    <div>
+    <div data-live-region="Scholar masterlist results">
 
         <div class="masterlist-heading" style="margin-bottom:12px">
 

@@ -559,7 +559,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <?php else: ?>
-    <nav class="application-status-links" aria-label="Announcement status">
+    <nav class="application-status-links" aria-label="Announcement status" data-live-region="Announcement counts">
         <?php foreach ($announcementTabs as $tab): ?>
             <a class="button <?= $activeTab === $tab ? 'button-primary' : 'button-outline' ?>"
                href="?<?= e(http_build_query(['view' => $tab])) ?>"
@@ -568,7 +568,7 @@ require_once __DIR__ . '/../includes/header.php';
             </a>
         <?php endforeach; ?>
     </nav>
-    <div class="announcement-list-card">
+    <div class="announcement-list-card" data-live-region="Announcements">
         <?php if (empty($announcements)): ?>
 
             <div class="announcement-empty">

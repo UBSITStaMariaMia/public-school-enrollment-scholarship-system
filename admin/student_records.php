@@ -99,7 +99,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </select>
 
                 <select
-                    id="section-filter"
+                    id="section-filter" data-live-region="Student search sections"
                     name="search"
                     <?= $searchBy !== 'section' ? 'hidden disabled' : '' ?>
                 >
@@ -169,7 +169,7 @@ require_once __DIR__ . '/../includes/header.php';
 </section>
 
 
-<section class="form-card">
+<section class="form-card" data-live-region="Student search results">
 
     <div class="section-heading student-records-heading">
         <div>

@@ -464,6 +464,25 @@ input[type="button"] {
     }
 }
 
+/* Use the desktop search layout when browser zoom exceeds the portal ceiling. */
+@media screen {
+    html[data-portal-zoom-ceiling] .table-search-toolbar {
+        flex-wrap: nowrap;
+    }
+
+    html[data-portal-zoom-ceiling] .table-search-field {
+        flex: 1 1 0%;
+    }
+
+    html[data-portal-zoom-ceiling] .table-search-toolbar > :is(.button, .table-search-disclosure) {
+        flex: 0 0 auto;
+    }
+
+    html[data-portal-zoom-ceiling] .table-search-panel {
+        position: absolute;
+    }
+}
+
 /* Respect users who prefer reduced motion. */
 @media (prefers-reduced-motion: reduce) {
     *,

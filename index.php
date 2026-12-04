@@ -178,6 +178,7 @@ require_once __DIR__ . '/includes/header.php';
             <h2 id="landingAnnouncementsTitle">Public Announcements</h2>
         </div>
 
+    <div data-live-region="Announcements">
         <?php if ($announcements): ?>
             <div class="landing-announcements-list">
                 <?php foreach ($announcements as $announcement): ?>
@@ -206,6 +207,7 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         <?php endif; ?>
 
+    </div>
         <a class="landing-announcements-button" href="<?= BASE_URL ?>/announcements.php">
             View all announcements
         </a>

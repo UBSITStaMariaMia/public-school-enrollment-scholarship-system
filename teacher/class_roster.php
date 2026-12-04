@@ -7,7 +7,7 @@ header('Cache-Control: private, no-store');
 header('X-Frame-Options: SAMEORIGIN');
 require_role('Teacher');
 
-$sectionId = filter_input(INPUT_GET, 'section', FILTER_VALIDATE_INT, [
+$sectionId = filter_var($_GET['section'] ?? null, FILTER_VALIDATE_INT, [
     'options' => ['min_range' => 1],
 ]);
 if (!$sectionId) {
@@ -60,7 +60,7 @@ $embedded = ($_GET['embedded'] ?? '') === '1';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Class Roster | <?= e($section['section_name']) ?></title>
     <?php require __DIR__ . '/../includes/formal_report_styles.php'; ?>
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/teacher_roster.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/teacher_roster.css?v=2">
 </head>
 <body class="teacher-roster-document<?= $embedded ? ' teacher-roster-embedded' : '' ?>">
     <?php if (!$embedded): ?>
@@ -69,7 +69,7 @@ $embedded = ($_GET['embedded'] ?? '') === '1';
             <button type="button" onclick="window.print()">Print / Save as PDF</button>
         </nav>
     <?php endif; ?>
-    <main class="report-page">
+    <main class="report-page" data-live-region="Class roster">
         <header class="report-header">
             <h1 class="school-name">Baguio City National High School</h1>
         </header>
@@ -111,5 +111,6 @@ $embedded = ($_GET['embedded'] ?? '') === '1';
         <?php endif; ?>
         <footer class="report-footer">Total students: <?= count($students) ?></footer>
     </main>
+    <script src="<?= BASE_URL ?>/assets/js/live_regions.js?v=2" defer></script>
 </body>
 </html>

@@ -131,7 +131,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if ($error): ?><div class="stipend-alert error"><?= e($error) ?></div><?php endif; ?>
 
     <?php if (!$showStipendForm): ?>
-    <section class="stipend-summary" aria-label="Stipend summary">
+    <section class="stipend-summary" aria-label="Stipend summary" data-live-region="Stipend totals">
         <div class="stipend-stat"><span>Total Stipend Recorded</span><strong>₱<?= number_format((float) ($summary['total_amount'] ?? 0), 2) ?></strong></div>
         <div class="stipend-stat"><span>Claimed</span><strong>₱<?= number_format((float) ($summary['claimed_amount'] ?? 0), 2) ?></strong></div>
         <div class="stipend-stat"><span>Pending Claim</span><strong>₱<?= number_format((float) ($summary['pending_amount'] ?? 0), 2) ?></strong></div>
@@ -147,7 +147,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="muted"><span class="student-required" aria-hidden="true">*</span> Required fields</p>
             <div class="stipend-form-grid">
                 <label class="stipend-wide"><span><span class="student-required" aria-hidden="true">*</span> Approved Scholar</span>
-                    <select name="scholarship_application_id" required>
+                    <select name="scholarship_application_id" required data-live-region="Approved stipend recipients">
                         <option value="">Select scholar</option>
                         <?php foreach ($approved as $scholar): ?>
                             <option value="<?= (int) $scholar['scholarship_application_id'] ?>"><?= e($scholar['last_name'] . ', ' . $scholar['first_name'] . ' — ' . $scholar['program_name'] . ' (' . $scholar['school_year'] . ')') ?></option>
@@ -184,7 +184,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <h3 class="table-search-panel-title">Filter results</h3>
                     <div class="table-search-fields">
                         <label>Special Program
-                            <select name="program"><option value="">All Programs</option><?php foreach ($programs as $program): ?><option value="<?= (int) $program['program_id'] ?>" <?= $programFilter === (int) $program['program_id'] ? 'selected' : '' ?>><?= e($program['program_name']) ?></option><?php endforeach; ?></select>
+                            <select name="program" data-live-region="Stipend program filters"><option value="">All Programs</option><?php foreach ($programs as $program): ?><option value="<?= (int) $program['program_id'] ?>" <?= $programFilter === (int) $program['program_id'] ? 'selected' : '' ?>><?= e($program['program_name']) ?></option><?php endforeach; ?></select>
                         </label>
                         <label>Claiming Status
                             <select name="status"><option value="">All Statuses</option><?php foreach ($validStatuses as $status): ?><option value="<?= e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= e($status) ?></option><?php endforeach; ?></select>
@@ -199,7 +199,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </form>
 
-        <div class="stipend-table-wrap">
+        <div class="stipend-table-wrap" data-live-region="Stipend history">
             <table>
                 <thead><tr><th scope="col">Recipient</th><th scope="col">Scholar</th><th scope="col">Program</th><th scope="col">School Year</th><th scope="col">Amount</th><th scope="col">Release Date</th><th scope="col">Claiming Status</th><th scope="col">Remarks</th></tr></thead>
                 <tbody>

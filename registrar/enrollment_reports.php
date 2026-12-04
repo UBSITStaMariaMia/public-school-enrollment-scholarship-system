@@ -440,7 +440,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <section class="form-card form-card-wide">
-    <div class="report-intro">
+    <div class="report-intro" data-live-region="Enrollment report export options">
         <div class="portal-page-actions">
             <h1>Enrollment Reports</h1>
             <div class="report-export-icons">
@@ -464,7 +464,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
         <label>
             School Year
-            <select name="school_year_id">
+            <select name="school_year_id" data-live-region="Report school years">
                 <?php foreach ($yearList as $year): ?>
                     <option value="<?= e($year['school_year_id']) ?>"
                         <?= (int) $year['school_year_id'] === $selectedYearId ? 'selected' : '' ?>>
@@ -477,7 +477,7 @@ require_once __DIR__ . '/../includes/header.php';
         <button type="submit" class="button button-primary report-view-button">View Report</button>
     </form>
 
-    <nav class="application-status-links" aria-label="Enrollment report grade">
+    <nav class="application-status-links" aria-label="Enrollment report grade" data-live-region="Enrollment report grade filters">
         <?php foreach ([0 => 'All grades'] + $gradesById as $tabGradeId => $tabGrade): ?>
             <?php $isCurrentGrade = $selectedGradeLabel === '' ? $tabGradeId === 0 : $tabGradeId === $selectedGradeId; ?>
             <a class="button <?= $isCurrentGrade ? 'button-primary' : 'button-outline' ?>"
@@ -488,6 +488,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endforeach; ?>
     </nav>
 
+    <div data-live-region="Enrollment report results">
     <div class="report-summary-grid">
         <div class="report-stat-card">
             <span class="stat-label">Total Applications</span>
@@ -576,6 +577,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <?php require __DIR__ . '/../includes/enrollment_report_tables.php'; ?>
+    </div>
 
 </section>
 

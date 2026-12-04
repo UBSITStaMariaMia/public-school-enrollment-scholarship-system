@@ -309,6 +309,7 @@ require_once __DIR__ . '/../includes/header.php';
             </details>
         </div>
     </form>
+    <div data-live-region="Scholarship application results">
     <p class="muted"><?= $total ?> matching applications</p>
 
     <?php if ($applications): ?>
@@ -338,6 +339,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php else: ?>
         <p>No applications match your search and filters.</p>
     <?php endif; ?>
+    </div>
     <?php elseif (!$applications): ?>
         <p>Application not found.</p>
     <?php endif; ?>
