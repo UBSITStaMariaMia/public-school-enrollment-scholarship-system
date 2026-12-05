@@ -382,6 +382,7 @@ foreach ($announcements as $announcement) {
 }
 $announcements = array_filter($announcements, static fn(array $item): bool => $item['list_status'] === $activeTab);
 
+$viewingPublishedAnnouncements = !$showAnnouncementEditor && $activeTab === 'Published';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 

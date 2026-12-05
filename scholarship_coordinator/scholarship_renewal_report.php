@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/scholarship_status.php';
 require_role('System Administrator', 'Scholarship Coordinator');
 $pageTitle = 'Scholarship Renewal Report';
 
@@ -109,19 +110,12 @@ require_once __DIR__ . '/../includes/header.php';
     .renewal-records-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
     .renewal-records-head h2 { margin:0 0 4px; color:var(--text); }
     .renewal-records-head p { margin:0; color:var(--muted); font-size:.86rem; }
-    .renewal-approved-tag { padding:6px 11px; border-radius:20px; background:#f6edf1; color:var(--maroon); font-size:.76rem; font-weight:700; white-space:nowrap; }
     .renewal-table-wrap { width:100%; max-width:100%; overflow-x:auto; }
     .renewal-table { width:100%; min-width:980px; border-collapse:collapse; }
     .renewal-table th,.renewal-table td { padding:13px 12px; text-align:left; vertical-align:middle; border-bottom:1px solid var(--line); }
     .renewal-table th { color:var(--maroon-dark); background:#f7edf1; font-size:.9rem; white-space:normal; }
     .renewal-student-name { display:block; color:var(--text); font-weight:700; min-width: 13rem; overflow-wrap: normal; word-break: normal; }
     .renewal-subtext { display:block; margin-top:4px; color:var(--muted); font-size:.77rem; }
-    .renewal-program { display:inline-block; padding:5px 9px; border-radius:20px; background:#f6edf1; color:var(--maroon); font-size:.77rem; font-weight:700; }
-    .renewal-status { display:inline-block; padding:5px 9px; border-radius:20px; font-size:.76rem; font-weight:700; white-space:nowrap; }
-    .renewal-status.eligible { color:#17633a; background:#e8f7ed; }
-    .renewal-status.not-eligible { color:#9b1c1c; background:#fff0f0; }
-    .renewal-status.pending,.renewal-status.unmonitored { color:#765a16; background:#fff5df; }
-    .renewal-status.removed { color:#9b1c1c; background:#fff0f0; }
     .renewal-empty { padding:34px 18px; text-align:center; border:1px dashed var(--line); border-radius:12px; background:#fcfcfd; }
     .renewal-empty h3 { margin:0 0 7px; color:var(--maroon); font-size:1.08rem; }
     .renewal-empty p { margin:0; color:var(--muted); }
@@ -153,10 +147,10 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="table-search-toolbar">
             <div class="table-search-field">
                 <label class="renewal-search">Search Scholar
-                                <input type="search" data-student-suggestions="scholars" data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php" name="search" value="<?= e($search) ?>" placeholder="Enter student name or LRN">
+                                <input type="search" data-search-suggestions="scholars" name="search" value="<?= e($search) ?>" placeholder="Enter student name or LRN">
                             </label>
             </div>
-            <button type="submit" class="button button-primary">Search</button>
+            <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
                     Filters<?= ($schoolYear || $program || $grade || $section || $status !== '' || $participation !== '') ? ' (active)' : '' ?>
@@ -208,7 +202,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="renewal-records" data-live-region="Renewal records">
         <div class="renewal-records-head">
             <div><h2>Monitoring Records</h2><p><?= number_format(count($records)) ?> approved <?= count($records) === 1 ? 'scholar' : 'scholars' ?> found</p></div>
-            <span class="renewal-approved-tag">Approved Applications Only</span>
+            <span class="muted">Approved Applications Only</span>
         </div>
         <?php if (!$records): ?>
             <div class="renewal-empty">
@@ -224,23 +218,16 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php
                             $fullName = trim($record['first_name'] . ' ' . ($record['middle_name'] ?? '') . ' ' . $record['last_name']);
                             $renewalStatus = $record['renewal_eligibility'] ?: 'Not Monitored';
-                            $statusClass = match ($renewalStatus) {
-                                'Eligible' => 'eligible',
-                                'Not Eligible' => 'not-eligible',
-                                'Pending' => 'pending',
-                                default => 'unmonitored',
-                            };
-                            if (($record['participation_status'] ?? '') === 'Removed') { $statusClass = 'removed'; }
                         ?>
                         <tr>
                             <td><span class="renewal-student-name"><?= e($fullName) ?></span><span class="renewal-subtext">LRN: <?= e($record['lrn'] ?: 'Not recorded') ?></span></td>
-                            <td><span class="renewal-program"><?= e($record['program_name']) ?></span></td>
+                            <td><?= e($record['program_name']) ?></td>
                             <td><?= $record['grade_level'] !== null ? 'Grade ' . e($record['grade_level']) : 'Not assigned' ?></td>
                             <td><?= e($record['section_name'] ?: 'Not assigned') ?></td>
                             <td><?= e($record['academic_performance'] ?: '—') ?></td>
                             <td><?= e($record['behavior_remarks'] ?: '—') ?></td>
-                            <td><?= e($record['participation_status'] ?: 'Not Monitored') ?></td>
-                            <td><span class="renewal-status <?= e($statusClass) ?>"><?= e($renewalStatus) ?></span></td>
+                            <td><span class="scholarship-status-label <?= e(scholarship_status_class($record['participation_status'] ?? '')) ?>"><?= e($record['participation_status'] ?: 'Not Monitored') ?></span></td>
+                            <td><span class="scholarship-status-label <?= e(scholarship_status_class($renewalStatus)) ?>"><?= e($renewalStatus) ?></span></td>
                             <td><?= e($record['monitoring_date'] ?: '—') ?></td>
                         </tr>
                     <?php endforeach; ?>
@@ -252,5 +239,4 @@ require_once __DIR__ . '/../includes/header.php';
 
     <p class="renewal-note">Academic performance is considered for the following school year's renewal evaluation. Serious behavior violations may result in removal during the current school year. Removal from a special program and renewal eligibility are recorded separately.</p>
 </section>
-<script src="<?= BASE_URL ?>/assets/js/student_suggestions.js" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

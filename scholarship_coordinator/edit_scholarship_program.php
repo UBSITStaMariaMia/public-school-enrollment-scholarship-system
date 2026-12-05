@@ -151,7 +151,7 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <label>
-            Available slots (leave blank for unlimited)
+            Planned scholar slots (optional)
             <input
                 type="number"
                 min="0"

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/scholarship_status.php';
 require_role('System Administrator', 'Scholarship Coordinator');
 
 $pageTitle = 'Scholar Masterlist';
@@ -681,41 +682,6 @@ require_once __DIR__ . '/../includes/header.php';
         font-size: .78rem;
     }
 
-    .masterlist-program {
-        display: inline-block;
-        padding: 5px 9px;
-        border-radius: 20px;
-        background: #f6edf1;
-        color: var(--maroon);
-        font-size: .78rem;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    .masterlist-status {
-        display: inline-block;
-        padding: 5px 9px;
-        border-radius: 20px;
-        font-size: .77rem;
-        font-weight: 700;
-        white-space: nowrap;
-    }
-
-    .masterlist-status.enrolled {
-        color: #17633a;
-        background: #e8f7ed;
-    }
-
-    .masterlist-status.qualified {
-        color: #24518a;
-        background: #eaf2ff;
-    }
-
-    .masterlist-status.unmonitored {
-        color: #765a16;
-        background: #fff5df;
-    }
-
     .masterlist-empty {
         padding: 36px 18px;
         text-align: center;
@@ -817,14 +783,14 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="table-search-field">
                 <label class="masterlist-search">Search Scholar
                             <input
-                                type="search" data-student-suggestions="scholars" data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php"
+                                type="search" data-search-suggestions="masterlist"
                                 name="search"
                                 value="<?= e($search) ?>"
                                 placeholder="Student name, LRN, contact number, or program..."
                             >
                         </label>
             </div>
-            <button type="submit" class="button button-primary">Search</button>
+            <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
                     Filters<?= ($schoolYearFilter || $programFilter || $gradeFilter || $sectionFilter || $participationFilter !== '') ? ' (active)' : '' ?>
@@ -939,7 +905,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
 
-                <span class="masterlist-program">
+                <span class="muted">
                     Approved Scholars
                 </span>
 
@@ -1022,13 +988,6 @@ require_once __DIR__ . '/../includes/header.php';
 
                             $participation = $scholar['participation_status'];
 
-                            $statusClass = 'unmonitored';
-
-                            if ($participation === 'Currently Enrolled') {
-                                $statusClass = 'enrolled';
-                            } elseif ($participation === 'Qualified') {
-                                $statusClass = 'qualified';
-                            }
                             ?>
 
                             <tr>
@@ -1048,9 +1007,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 </td>
 
                                 <td>
-                                    <span class="masterlist-program">
-                                        <?= e($scholar['program_name']) ?>
-                                    </span>
+                                    <?= e($scholar['program_name']) ?>
                                 </td>
 
                                 <td>
@@ -1066,13 +1023,13 @@ require_once __DIR__ . '/../includes/header.php';
                                 </td>
 
                                 <td>
-                                    <span class="masterlist-status <?= e($statusClass) ?>">
+                                    <span class="scholarship-status-label <?= e(scholarship_status_class($participation)) ?>">
                                         <?= e($participation) ?>
                                     </span>
                                 </td>
 
                                 <td>
-                                    <?= e($scholar['renewal_eligibility'] ?: 'Pending') ?>
+                                    <span class="scholarship-status-label <?= e(scholarship_status_class($scholar['renewal_eligibility'] ?: 'Pending')) ?>"><?= e($scholar['renewal_eligibility'] ?: 'Pending') ?></span>
                                 </td>
 
                             </tr>
@@ -1093,5 +1050,4 @@ require_once __DIR__ . '/../includes/header.php';
 
 </section>
 
-<script src="<?= BASE_URL ?>/assets/js/student_suggestions.js" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -179,7 +179,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <th scope="col">Teacher</th>
                         <th scope="col">Section</th>
                         <th scope="col">School Year</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -188,7 +188,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><?= e($teacherName($assignment)) ?></td>
                             <td>Grade <?= (int) $assignment['grade_level'] ?> · <?= e($assignment['section_name']) ?></td>
                             <td><?= e($assignment['school_year']) ?></td>
-                            <td>
+                            <td class="portal-table-action-column">
                                 <form method="post" action="<?= e($listUrl) ?>"
                                       data-confirm-delete="Remove this teacher from the assigned section?">
                                     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">

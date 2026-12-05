@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/scholarship_status.php';
 require_role('System Administrator', 'Scholarship Coordinator');
 
 $pageTitle = 'Scholarship Applications';
 $error = '';
+$defaultScreeningVenue = 'Main Building';
 $success = '';
 $statuses = ['Pending Review', 'For Screening', 'Approved', 'Rejected'];
 $statusFilter = $_GET['status'] ?? '';
@@ -47,8 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($status === 'For Screening') {
-            if ($screeningDate === '' || $screeningTime === '' || $screeningVenue === '') {
-                throw new RuntimeException('Provide the screening date, time, and venue before setting the application to For Screening.');
+            if ($screeningVenue === '') {
+                $screeningVenue = $defaultScreeningVenue;
+            }
+            if ($screeningDate === '' || $screeningTime === '') {
+                throw new RuntimeException('Provide the screening date and time before setting the application to For Screening.');
             }
 
             $dateObject = DateTime::createFromFormat('Y-m-d', $screeningDate);
@@ -128,8 +133,8 @@ foreach (['sa.application_status' => $statusFilter, 'sa.program_id' => $programF
 }
 if ($search !== '') {
     $searchPattern = '%' . strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
-    $where[] = "(CONCAT_WS(' ', st.first_name, st.middle_name, st.last_name) LIKE :full_name ESCAPE '!'
-        OR CONCAT_WS(' ', st.last_name, st.first_name, st.middle_name) LIKE :surname_first ESCAPE '!'
+    $where[] = "(CONCAT_WS(' ', st.first_name, NULLIF(st.middle_name, ''), st.last_name) LIKE :full_name ESCAPE '!'
+        OR CONCAT_WS(' ', st.last_name, st.first_name, NULLIF(st.middle_name, '')) LIKE :surname_first ESCAPE '!'
         OR CONCAT_WS(' ', st.first_name, st.last_name) LIKE :short_name ESCAPE '!'
         OR st.lrn LIKE :lrn ESCAPE '!')";
     $params += array_fill_keys(['full_name', 'surname_first', 'short_name', 'lrn'], $searchPattern);
@@ -276,9 +281,9 @@ require_once __DIR__ . '/../includes/header.php';
         <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
         <div class="table-search-toolbar">
             <label class="table-search-field">Search by name or LRN
-                <input type="search" name="q" placeholder="Enter applicant name or LRN" value="<?= e($search) ?>">
+                <input type="search" data-search-suggestions="scholarship_applications" name="q" placeholder="Enter applicant name or LRN" value="<?= e($search) ?>">
             </label>
-            <button type="submit" class="button button-primary">Search</button>
+            <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">Filters
                     <?php if ($programFilter || $yearFilter): ?>
@@ -315,15 +320,15 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if ($applications): ?>
         <div class="table-responsive">
             <table class="portal-row-table">
-                <thead><tr><th scope="col">Applicant</th><th scope="col">Program</th><th scope="col">School Year</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                <thead><tr><th scope="col">Applicant</th><th scope="col">Program</th><th scope="col">School Year</th><th scope="col">Status</th><th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                 <?php foreach ($applications as $application): ?>
                     <tr>
                         <td><?= e($application['last_name'] . ', ' . trim($application['first_name'] . ' ' . ($application['middle_name'] ?? ''))) ?></td>
                         <td><?= e($application['program_name']) ?></td>
                         <td><?= e($application['school_year']) ?></td>
-                        <td><?= e($application['application_status']) ?></td>
-                        <td><a class="button button-outline" href="?<?= e(http_build_query($filters + ['page' => $page, 'review' => $application['scholarship_application_id']])) ?>">Review application</a></td>
+                        <td><span class="scholarship-status-label <?= e(scholarship_status_class($application['application_status'])) ?>"><?= e($application['application_status']) ?></span></td>
+                        <td class="portal-table-action-column"><a class="button button-outline" href="?<?= e(http_build_query($filters + ['page' => $page, 'review' => $application['scholarship_application_id']])) ?>">Review application</a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -643,8 +648,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     type="text"
                                     name="screening_venue"
                                     maxlength="180"
-                                    value="<?= e($application['screening_venue'] ?? '') ?>"
-                                    placeholder="Enter screening venue"
+                                    value="<?= e(($application['screening_venue'] ?? '') ?: $defaultScreeningVenue) ?>"
                                 >
                             </label>
 

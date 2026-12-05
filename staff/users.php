@@ -279,7 +279,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <th>Email</th>
                         <th>Role</th>
                         <th>Status</th>
-                        <th>Action</th>
+                        <th class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
 
@@ -290,7 +290,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><?= e($staff['email']) ?></td>
                             <td><?= e($staff['role_name']) ?></td>
                             <td><?= e($staff['account_status']) ?></td>
-                            <td>
+                            <td class="portal-table-action-column">
                                 <form method="POST" action="">
                                     <input
                                         type="hidden"

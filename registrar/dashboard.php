@@ -16,6 +16,7 @@ $dashboardLinks = [
     ['Enrollment Reports', '/registrar/enrollment_reports.php', 'report', 'View application totals by status, grade, and school year.'],
     ['Announcements', '/registrar/announcements.php', 'announcement', 'Publish and manage notices for the school community.'],
 ];
+$dashboardIntro = 'Manage enrollment applications, verify student documents, maintain student records, and generate enrollment reports.';
 $dashboardHeading = 'Welcome, ' . $registrarName;
 
 require_once __DIR__ . '/../includes/header.php';

@@ -173,9 +173,9 @@ require_once __DIR__ . '/../includes/header.php';
         <form method="get" class="table-search-form">
         <div class="table-search-toolbar">
             <div class="table-search-field">
-                <label>Search Recipient / Student<input type="search" data-student-suggestions="stipends" data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php" name="search" value="<?= e($search) ?>" placeholder="Enter recipient name, student name, or LRN"></label>
+                <label>Search Recipient / Student<input type="search" data-search-suggestions="stipends" name="search" value="<?= e($search) ?>" placeholder="Enter recipient name, student name, or LRN"></label>
             </div>
-            <button type="submit" class="button button-primary">Search</button>
+            <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
                     Filters<?= ($programFilter || $statusFilter !== '') ? ' (active)' : '' ?>
@@ -224,5 +224,4 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 </div>
 
-<script src="<?= BASE_URL ?>/assets/js/student_suggestions.js" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

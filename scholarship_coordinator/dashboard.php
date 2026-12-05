@@ -6,6 +6,7 @@ require_role('System Administrator', 'Scholarship Coordinator');
 $pageTitle = 'Scholarship Coordinator Dashboard';
 
 $dashboardLinks = require __DIR__ . '/../includes/scholarship_navigation.php';
+$dashboardClass = 'portal-dashboard--scholarship';
 $dashboardHeading = 'Scholarship Coordinator Dashboard';
 
 require_once __DIR__ . '/../includes/header.php';

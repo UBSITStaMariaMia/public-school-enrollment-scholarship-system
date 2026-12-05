@@ -967,7 +967,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <tr>
                                 <th>Grade Level</th>
                                 <th>Section</th>
-                                <th>Action</th>
+                                <th class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                             </tr>
                         </thead>
 
@@ -982,7 +982,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         <?= e($assignment['section_name']) ?>
                                     </td>
 
-                                    <td>
+                                    <td class="portal-table-action-column">
                                         <form method="POST" data-confirm-delete="Remove this teacher from the selected section?">
                                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                             <input type="hidden" name="action" value="remove_section">
@@ -1028,7 +1028,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <th>Position</th>
                         <th>Account Status</th>
                         <th>Employment Status</th>
-                        <th>Action</th>
+                        <th class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
 
@@ -1058,7 +1058,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                             <td><?= e($staff['employment_status'] ?? 'No profile') ?></td>
 
-                            <td>
+                            <td class="portal-table-action-column">
                                 <a
                                     class="btn btn-secondary"
                                     href="<?= BASE_URL ?>/staff/staff_records.php?user_id=<?= (int) $staff['user_id'] ?>"

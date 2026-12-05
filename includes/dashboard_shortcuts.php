@@ -1,4 +1,4 @@
-<div class="portal-dashboard">
+<div class="portal-dashboard<?= isset($dashboardClass) ? ' ' . e($dashboardClass) : '' ?>">
     <header class="portal-dashboard-heading<?= !empty($dashboardIntro) ? ' portal-dashboard-heading-with-intro' : '' ?>">
         <div>
             <h1><?= e($dashboardHeading) ?></h1>

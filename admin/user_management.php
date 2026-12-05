@@ -826,9 +826,9 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="table-search-toolbar">
                 <div class="table-search-field">
                     <label for="account-search">Search staff accounts</label>
-                    <input type="search" id="account-search" name="q" value="<?= e($search) ?>" placeholder="Enter username or email">
+                    <input type="search" data-search-suggestions="accounts" id="account-search" name="q" value="<?= e($search) ?>" placeholder="Enter username or email">
                 </div>
-                <button type="submit" class="button button-primary">Search</button>
+                <?php require __DIR__ . '/../includes/search_button.php'; ?>
                 <?php if ($search !== ''): ?>
                     <a href="<?= e($accountPath . ($roleFilter !== '' ? '?' . http_build_query(['role' => $roleFilter]) : '')) ?>" class="button button-outline">Clear search</a>
                 <?php endif; ?>

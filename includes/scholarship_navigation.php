@@ -1,7 +1,7 @@
 <?php
 
 return [
-    ['Scholarship Programs', '/scholarship_coordinator/scholarship_programs.php', 'award', 'Manage programs, availability, and slots.'],
+    ['Scholarship Programs', '/scholarship_coordinator/scholarship_programs.php', 'award', 'Manage programs and view current scholar counts.'],
     ['Scholarship Applications', '/scholarship_coordinator/scholarship_applications.php', 'applications', 'Review applicants and schedule screenings.'],
     ['Scholarship Monitoring', '/scholarship_coordinator/scholarship_monitoring.php', 'report', 'Track participation and renewal eligibility.'],
     ['Stipend Records', '/scholarship_coordinator/stipend_records.php', 'report', 'Record releases and check claiming status.'],

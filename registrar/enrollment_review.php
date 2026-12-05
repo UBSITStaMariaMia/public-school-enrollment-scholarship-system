@@ -843,7 +843,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="table-search-field">
                 <label for="application-search">Search applications</label>
                                 <input
-                                    type="search" data-student-suggestions="enrollment" data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php"
+                                    type="search" data-search-suggestions="enrollment"
                                     id="application-search"
                                     name="q"
                                     value="<?= e($search) ?>"
@@ -851,7 +851,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     placeholder="Name, 12-digit LRN, or email"
                                 >
             </div>
-            <button type="submit" class="button button-primary">Search</button>
+            <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
                     Filters<?= ($documentFilter !== '' || $schoolYearFilter !== '' || $gradeFilter !== '' || $sort !== 'newest') ? ' (active)' : '' ?>
@@ -1197,5 +1197,4 @@ require_once __DIR__ . '/../includes/header.php';
     }
 </script>
 <?php endif; ?>
-<script src="<?= BASE_URL ?>/assets/js/student_suggestions.js" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

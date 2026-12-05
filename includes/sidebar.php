@@ -85,6 +85,7 @@ if ($sidebarRole === 'System Administrator') {
     $sidebarAdd('User Management', '/admin/user_management.php', 'user_management.php', 'users');
     $sidebarAdd('Student Records', '/admin/student_records.php', 'student_records.php', 'student-record');
     $sidebarAdd('Teacher and Staff Records', '/admin/staff_records.php', 'staff_records.php', 'staff-record');
+    $sidebarAdd('Announcements', '/announcements.php', 'announcements.php', 'announcement');
 
 } elseif ($sidebarRole === 'School Registrar') {
     $sidebarHeading = 'School Registrar';
@@ -140,6 +141,9 @@ if ($sidebarRole === 'System Administrator') {
     $sidebarAdd('How to Register?', '/register.php', 'register.php', 'new-enrollment');
 }
 
+require_once __DIR__ . '/announcement_indicator.php';
+$unseenAnnouncements = portal_unseen_announcements($pdo, $sidebarUserId, $viewingPublishedAnnouncements ?? false);
+
 $sidebarRelatedPages = [
     'settings.php' => ['profile.php', 'change_password.php'],
     'enrollment_review.php' => ['review_application.php'],
@@ -181,12 +185,22 @@ $sidebarRelatedPages = [
             $sidebarLinkPage = $link['pages'][0];
             $isCurrentPage = $sidebarPage === $sidebarLinkPage;
             $isActive = $isCurrentPage || in_array($sidebarPage, $sidebarRelatedPages[$sidebarLinkPage] ?? [], true);
+            $showAnnouncementIndicator = $sidebarUserId > 0 && $link['icon'] === 'announcement';
             ?>
             <a href="<?= BASE_URL . $link['url'] ?>" class="sidebar-nav-link <?= $isActive ? 'active' : '' ?>"
                aria-label="<?= e($link['label']) ?>" title="<?= e($link['label']) ?>"
+               <?= $showAnnouncementIndicator ? 'aria-describedby="sidebar-announcements-indicator"' : '' ?>
                <?= $isActive ? 'aria-current="' . ($isCurrentPage ? 'page' : 'location') . '"' : '' ?>>
                 <span class="sidebar-nav-icon"><?= $sidebarIcons[$link['icon']] ?></span>
                 <span class="sidebar-nav-text"><?= e($link['label']) ?></span>
+                <?php if ($showAnnouncementIndicator): ?>
+                    <span id="sidebar-announcements-indicator" class="portal-announcement-indicator" data-live-region="New announcements">
+                        <?php if ($unseenAnnouncements > 0): ?>
+                            <span class="portal-announcement-count" aria-hidden="true"><?= $unseenAnnouncements > 99 ? '99+' : $unseenAnnouncements ?></span>
+                            <span class="portal-visually-hidden"><?= $unseenAnnouncements ?> new <?= $unseenAnnouncements === 1 ? 'announcement' : 'announcements' ?></span>
+                        <?php endif; ?>
+                    </span>
+                <?php endif; ?>
             </a>
         <?php endforeach; ?>
     </nav>

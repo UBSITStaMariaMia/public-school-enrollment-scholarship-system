@@ -269,20 +269,23 @@ require_once __DIR__ . '/../includes/header.php';
     .report-year-form {
         display: grid;
         grid-template-columns: minmax(0, 360px) max-content;
-        align-items: end;
-        gap: 12px;
+        align-items: stretch;
+        gap: 5px 12px;
         margin-bottom: 24px;
     }
 
     .report-year-form label {
-        display: grid;
-        gap: 5px;
+        grid-column: 1 / -1;
         margin: 0;
+    }
+
+    .report-year-form select,
+    .report-year-form .report-view-button {
+        min-block-size: 45px;
     }
 
     .report-year-form .report-view-button {
         justify-self: start;
-        min-height: 45px;
     }
 
     .report-summary-grid {
@@ -424,6 +427,10 @@ require_once __DIR__ . '/../includes/header.php';
             grid-template-columns: 1fr;
         }
 
+        .report-year-form .report-view-button {
+            margin-block-start: 7px;
+        }
+
         .report-summary-grid {
             gap: 10px;
         }
@@ -462,17 +469,15 @@ require_once __DIR__ . '/../includes/header.php';
         <?php if ($selectedGradeLabel !== ''): ?>
             <input type="hidden" name="grade_id" value="<?= $selectedGradeId ?>">
         <?php endif; ?>
-        <label>
-            School Year
-            <select name="school_year_id" data-live-region="Report school years">
-                <?php foreach ($yearList as $year): ?>
-                    <option value="<?= e($year['school_year_id']) ?>"
-                        <?= (int) $year['school_year_id'] === $selectedYearId ? 'selected' : '' ?>>
-                        <?= e($year['school_year']) ?> (<?= e($year['status']) ?>)
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </label>
+        <label for="report-school-year">School Year</label>
+        <select id="report-school-year" name="school_year_id" data-live-region="Report school years">
+            <?php foreach ($yearList as $year): ?>
+                <option value="<?= e($year['school_year_id']) ?>"
+                    <?= (int) $year['school_year_id'] === $selectedYearId ? 'selected' : '' ?>>
+                    <?= e($year['school_year']) ?> (<?= e($year['status']) ?>)
+                </option>
+            <?php endforeach; ?>
+        </select>
 
         <button type="submit" class="button button-primary report-view-button">View Report</button>
     </form>

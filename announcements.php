@@ -34,6 +34,7 @@ try {
     http_response_code(500);
 }
 
+$viewingPublishedAnnouncements = http_response_code() !== 500;
 require_once __DIR__ . '/includes/header.php';
 ?>
 

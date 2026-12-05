@@ -1077,12 +1077,10 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="table-search-toolbar">
                 <div class="table-search-field">
                     <label for="student_search">Student name or LRN</label>
-                    <input type="search" id="student_search" name="q" maxlength="150" placeholder="Enter student name or LRN"
-                           value="<?= e($search) ?>" autocomplete="off"
-                           data-student-suggestions="registrar_records"
-                           data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php">
+                    <input type="search" data-search-suggestions="registrar_records" id="student_search" name="q" maxlength="150" placeholder="Enter student name or LRN"
+                           value="<?= e($search) ?>" autocomplete="off">
                 </div>
-                <button type="submit" class="button button-primary">Search</button>
+                <?php require __DIR__ . '/../includes/search_button.php'; ?>
                 <details class="table-search-disclosure">
                     <summary class="button button-outline">Filters<?= $sectionFilter !== '' ? ' (active)' : '' ?></summary>
                     <div class="table-search-panel">
@@ -1535,5 +1533,4 @@ require_once __DIR__ . '/../includes/header.php';
 
 <?php endif; ?>
 
-<script src="<?= BASE_URL ?>/assets/js/student_suggestions.js" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

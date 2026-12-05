@@ -38,7 +38,7 @@ require __DIR__ . '/../includes/header.php';
                         <th scope="col">School Year</th>
                         <th scope="col">Subjects taught</th>
                         <th scope="col" class="portal-table-number">Students</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -49,7 +49,7 @@ require __DIR__ . '/../includes/header.php';
                             <td><?= e($section['school_year']) ?></td>
                             <td><?= e($section['assigned_subjects'] ?: 'General section assignment') ?></td>
                             <td class="portal-table-number"><?= (int) $section['student_count'] ?></td>
-                            <td><a class="button button-outline" data-teacher-roster
+                            <td class="portal-table-action-column"><a class="button button-outline" data-teacher-roster
                                    href="<?= BASE_URL ?>/teacher/class_roster.php?section=<?= (int) $section['section_id'] ?>">View roster</a></td>
                         </tr>
                     <?php endforeach; ?>

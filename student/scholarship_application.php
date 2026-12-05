@@ -108,7 +108,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('The selected scholarship program is not currently available.');
         }
 
-        /* available_slots represents scholar slots, not the number of applicants. */
         $insertQuery = $pdo->prepare(
             "INSERT INTO scholarship_applications
                 (student_id, program_id, school_year_id, application_status)
@@ -154,8 +153,7 @@ if ($activeSchoolYear) {
         "SELECT
             sp.program_id,
             sp.program_name,
-            sp.description,
-            sp.available_slots
+            sp.description
          FROM special_programs sp
          WHERE sp.status = 'Active'
          ORDER BY sp.program_name"
@@ -181,7 +179,6 @@ require_once __DIR__ . '/../includes/header.php';
 .scholarship-program-option input { margin-right: 8px; accent-color: var(--maroon); }
 .scholarship-program-option h3 { display: inline; color: var(--maroon); margin: 0; }
 .scholarship-program-option p { margin: 13px 0; color: var(--muted); }
-.program-availability { display: block; font-size: .88rem; font-weight: 600; color: var(--ink); }
 .scholarship-form-actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 700px) { .scholarship-program-list, .scholarship-profile-summary { grid-template-columns: 1fr; } }
 </style>
@@ -258,10 +255,6 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php if (!empty($program['description'])): ?>
                                 <p><?= nl2br(e($program['description'])) ?></p>
                             <?php endif; ?>
-                            <span class="program-availability">
-                                <?php if ($program['available_slots'] === null): ?>Applications are open.
-                                <?php else: ?>Scholar slot limit: <?= (int) $program['available_slots'] ?><?php endif; ?>
-                            </span>
                         </label>
                     <?php endforeach; ?>
                 </div>

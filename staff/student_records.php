@@ -625,14 +625,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <thead>
                     <tr>
                         <th scope="col">Student</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($students as $student): ?>
                         <tr>
                             <td><?= e($student['last_name'] . ', ' . trim($student['first_name'] . ' ' . ($student['middle_name'] ?? ''))) ?></td>
-                            <td>
+                            <td class="portal-table-action-column">
                                 <a class="button button-outline" href="?section=<?= $sectionFilter ?>&amp;student_id=<?= (int) $student['student_id'] ?>#student-record">
                                     View grades and attendance
                                 </a>

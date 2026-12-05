@@ -31,6 +31,9 @@ $dashboardLinks = match ($user['role_name']) {
         ['Announcements', '/announcements.php', 'announcement', 'Read school updates and notices.'],
     ],
 };
+$dashboardIntro = $user['role_name'] === 'System Administrator'
+    ? 'Manage portal accounts, subjects, and student and staff records.'
+    : 'Read school updates and notices.';
 $dashboardHeading = $user['role_name'] . ' Dashboard';
 
 require_once __DIR__ . '/../includes/header.php';

@@ -64,14 +64,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <label for="search">Search Personnel</label>
 
                 <input
-                    type="search"
+                    type="search" data-search-suggestions="staff_records"
                     id="search"
                     name="search"
                     value="<?= e($search) ?>"
                     placeholder="<?= e($searchPrompts[$searchBy]) ?>"
                 >
             </div>
-            <button type="submit" class="button button-primary">Search</button>
+            <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
                     Filters<?= ($searchBy !== 'name') ? ' (active)' : '' ?>

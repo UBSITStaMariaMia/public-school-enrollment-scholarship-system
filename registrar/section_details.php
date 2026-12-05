@@ -166,7 +166,7 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" name="assign" value="1">
             <label>
                 Teacher name or username
-                <input type="search" name="teacher_q" value="<?= e($teacherSearch) ?>" maxlength="120">
+                <input type="search" data-search-suggestions="teachers" name="teacher_q" value="<?= e($teacherSearch) ?>" maxlength="120">
             </label>
             <label>
                 Filter by primary subject
@@ -180,7 +180,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </select>
             </label>
             <div class="form-actions">
-                <button type="submit" class="button button-outline">Search</button>
+                <?php require __DIR__ . '/../includes/search_button.php'; ?>
                 <?php if ($teacherFilters): ?>
                     <a class="button button-outline" href="<?= e($detailUrl . '&assign=1') ?>">Clear filters</a>
                 <?php endif; ?>
@@ -245,7 +245,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <tr>
                             <th scope="col">Teacher</th>
                             <th scope="col">Subjects taught</th>
-                            <th scope="col">Actions</th>
+                            <th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -259,7 +259,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                 </th>
                                 <td><?= e($teacher['assigned_subjects'] ?: 'General section assignment') ?></td>
-                                <td>
+                                <td class="portal-table-action-column">
                                     <form method="post" action="<?= e($detailUrl) ?>"
                                           data-confirm-delete="<?= e('Remove ' . $teacherName . ' from this section?') ?>">
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">

@@ -69,11 +69,18 @@ $sql = 'SELECT sp.*,
         (SELECT COUNT(*)
          FROM scholarship_applications sa
          WHERE sa.program_id = sp.program_id) AS application_count,
-        (SELECT COUNT(*)
+        (SELECT COUNT(DISTINCT sa.student_id)
          FROM scholarship_applications sa
          JOIN school_years sy ON sy.school_year_id = sa.school_year_id
          WHERE sa.program_id = sp.program_id AND sa.application_status = \'Approved\'
-           AND sy.status = \'Active\') AS current_scholar_count
+           AND sy.status = \'Active\'
+           AND COALESCE((
+               SELECT sm.participation_status
+               FROM scholarship_monitoring sm
+               WHERE sm.scholarship_application_id = sa.scholarship_application_id
+               ORDER BY sm.monitoring_date DESC, sm.monitoring_id DESC
+               LIMIT 1
+           ), \'Not Monitored\') <> \'Removed\') AS current_scholar_count
         FROM special_programs sp
         ORDER BY sp.program_name';
 
@@ -106,7 +113,7 @@ require_once __DIR__ . '/../includes/header.php';
             <thead>
                 <tr>
                     <th scope="col">Program</th>
-                    <th scope="col" class="portal-table-number">Slots</th>
+                    <th scope="col" class="portal-table-number">Current Scholars</th>
                     <th scope="col" class="portal-table-number">Applications</th>
                     <th scope="col">Status</th>
                     <th scope="col" class="portal-icon-action-column"><span class="portal-visually-hidden">Actions</span></th>
@@ -124,9 +131,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </td>
 
                             <td class="portal-table-number">
-                                <?= $program['available_slots'] === null
-                                    ? 'Unlimited'
-                                    : (int) $program['available_slots'] ?>
+                                <?= number_format((int) $program['current_scholar_count']) ?>
                             </td>
 
                             <td class="portal-table-number"><?= (int) $program['application_count'] ?></td>
@@ -153,7 +158,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                                         <form method="post" class="scholarship-toggle-form"
                                             <?php if ($program['status'] === 'Active' && (int) $program['current_scholar_count'] > 0): ?>
-                                                data-confirm-delete="<?= e('This program has ' . $program['current_scholar_count'] . ' approved scholarship applications for the active school year. Deactivating it closes the program to new applications. Existing records will remain available.') ?>"
+                                                data-confirm-delete="<?= e('This program has ' . $program['current_scholar_count'] . ' current scholar(s) for the active school year. Deactivating it closes the program to new applications. Existing records will remain available.') ?>"
                                                 data-confirm-title="Deactivate scholarship program?"
                                                 data-confirm-label="Deactivate"
                                             <?php endif; ?>

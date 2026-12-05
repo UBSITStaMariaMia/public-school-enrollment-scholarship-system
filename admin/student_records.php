@@ -76,7 +76,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <label id="student-search-label" for="<?= in_array($searchBy, ['grade', 'section'], true) ? e($searchBy . '-filter') : 'search' ?>"><?= ['grade' => 'Grade level', 'section' => 'Section'][$searchBy] ?? 'Search Student Records' ?></label>
 
                 <input
-                    type="search" data-student-suggestions="admin_records" data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php"
+                    type="search" data-search-suggestions="admin_records"
                     id="search"
                     name="search"
                     value="<?= e($search) ?>"
@@ -112,7 +112,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <button type="submit" class="button button-primary">Search</button>
+            <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
                     Filters<?= ($searchBy !== 'name') ? ' (active)' : '' ?>
@@ -217,7 +217,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <th scope="col">Username</th>
                         <th scope="col">Account Status</th>
                         <th scope="col">Scholarship</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
 
@@ -261,7 +261,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <?= e($student['scholarship_info'] ?? 'None') ?>
                             </td>
 
-                            <td>
+                            <td class="portal-table-action-column">
 
                                 <a class="button button-outline portal-record-action"
                                    href="<?= BASE_URL ?>/admin/student_view.php?id=<?= (int) $student['student_id'] ?>&amp;<?= e($reportParameters) ?>">
@@ -336,5 +336,4 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
-<script src="<?= BASE_URL ?>/assets/js/student_suggestions.js" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
