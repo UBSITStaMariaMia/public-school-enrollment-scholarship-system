@@ -62,7 +62,7 @@ if ($student) {
 
 $pageTitle = 'Student Dashboard';
 
-$dashboardHeading = 'Welcome, ' . $studentName;
+$dashboardDisplayName = $studentName;
 
 require_once __DIR__ . '/../includes/header.php';
 $dashboardLinks = $studentDashboardLinks;

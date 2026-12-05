@@ -34,7 +34,6 @@ $dashboardLinks = match ($user['role_name']) {
 $dashboardIntro = $user['role_name'] === 'System Administrator'
     ? 'Manage portal accounts, subjects, and student and staff records.'
     : 'Read school updates and notices.';
-$dashboardHeading = $user['role_name'] . ' Dashboard';
 
 require_once __DIR__ . '/../includes/header.php';
 require __DIR__ . '/../includes/dashboard_shortcuts.php';

@@ -1,6 +1,7 @@
 
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/subject_attendance.php';
 
 require_role('System Administrator', 'Teacher');
 require_once __DIR__ . '/../includes/teacher_roster.php';
@@ -386,75 +387,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new RuntimeException('Please select a valid attendance status.');
                     }
 
-                    /*
-                    |------------------------------------------------------
-                    | Update an existing attendance record or insert one
-                    |------------------------------------------------------
-                    */
-
-                    $existingAttendanceQuery = $pdo->prepare(
-                        "SELECT attendance_id
-                         FROM attendance_records
-                         WHERE student_id = :student_id
-                         AND subject_id = :subject_id
-                         AND attendance_date = :attendance_date
-                         ORDER BY attendance_id DESC
-                         LIMIT 1"
-                    );
-
-                    $existingAttendanceQuery->execute([
-                        'student_id' => $postedStudentId,
-                        'subject_id' => $subjectId,
-                        'attendance_date' => $attendanceDate
-                    ]);
-
-                    $existingAttendance = $existingAttendanceQuery->fetch();
-
-                    if ($existingAttendance) {
-                        $saveAttendance = $pdo->prepare(
-                            "UPDATE attendance_records
-                             SET attendance_status = :attendance_status,
-                                 remarks = :remarks,
-                                 recorded_by = :recorded_by
-                             WHERE attendance_id = :attendance_id"
-                        );
-
-                        $saveAttendance->execute([
-                            'attendance_status' => $attendanceStatus,
-                            'remarks' => $remarks !== '' ? $remarks : null,
-                            'recorded_by' => $user['user_id'],
-                            'attendance_id' => $existingAttendance['attendance_id']
-                        ]);
-                    } else {
-                        $saveAttendance = $pdo->prepare(
-                            "INSERT INTO attendance_records
-                                (
-                                    student_id,
-                                    subject_id,
-                                    attendance_date,
-                                    attendance_status,
-                                    remarks,
-                                    recorded_by
-                                )
-                             VALUES
-                                (
-                                    :student_id,
-                                    :subject_id,
-                                    :attendance_date,
-                                    :attendance_status,
-                                    :remarks,
-                                    :recorded_by
-                                )"
-                        );
-
-                        $saveAttendance->execute([
-                            'student_id' => $postedStudentId,
-                            'subject_id' => $subjectId,
-                            'attendance_date' => $attendanceDate,
-                            'attendance_status' => $attendanceStatus,
-                            'remarks' => $remarks !== '' ? $remarks : null,
-                            'recorded_by' => $user['user_id']
-                        ]);
+                    $pdo->beginTransaction();
+                    try {
+                        save_subject_attendance($pdo, $postedStudentId, $subjectId, $attendanceDate, $attendanceStatus, (int) $user['user_id'], $remarks !== '' ? $remarks : null);
+                        $pdo->commit();
+                    } catch (Throwable $exception) {
+                        if ($pdo->inTransaction()) {
+                            $pdo->rollBack();
+                        }
+                        throw $exception;
                     }
 
                     $_SESSION['records_success'] = 'Attendance saved successfully.';
@@ -584,7 +525,12 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 <?php endif; ?>
 <section class="form-card">
-    <h1><?= $sectionFilter > 0 ? 'Class Roster' : ($isAdmin ? 'Student Records Management' : 'Grades and Attendance') ?></h1>
+    <div class="portal-list-toolbar">
+        <h1><?= $sectionFilter > 0 ? 'Class Roster' : ($isAdmin ? 'Student Records Management' : 'Grades and Attendance') ?></h1>
+        <?php if (!$isAdmin && $activeSchoolYear): ?>
+            <a class="button button-primary" href="<?= BASE_URL ?>/teacher/attendance.php<?= $sectionFilter > 0 ? '?section=' . $sectionFilter : '' ?>">Take Class Attendance</a>
+        <?php endif; ?>
+    </div>
 
     <?php if ($activeSchoolYear): ?>
         <p>
@@ -774,8 +720,8 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">
+                <div class="form-actions record-entry-actions">
+                    <button type="submit" class="button button-primary">
                         Save Grade
                     </button>
                 </div>
@@ -783,7 +729,7 @@ require_once __DIR__ . '/../includes/header.php';
         </section>
 
         <section class="form-card">
-            <h2>Record Subject Attendance</h2>
+            <h2><?= $isAdmin ? 'Record Subject Attendance' : 'Individual Attendance' ?></h2>
             <p>Record or update the student's attendance for an assigned subject.</p>
 
             <form method="POST">
@@ -841,8 +787,8 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">
+                <div class="form-actions record-entry-actions">
+                    <button type="submit" class="button button-primary">
                         Save Attendance
                     </button>
                 </div>

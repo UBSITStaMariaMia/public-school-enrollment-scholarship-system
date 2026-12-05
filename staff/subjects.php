@@ -13,7 +13,8 @@ if (!is_portal_live_refresh()) {
     $success = $_SESSION['subject_management_success'] ?? '';
     unset($_SESSION['subject_management_success']);
 }
-$subjectPath = $user['role_name'] === 'Teacher' ? '/teacher/subjects.php' : '/staff/subjects.php';
+$isTeacher = $user['role_name'] === 'Teacher';
+$subjectPath = $isTeacher ? '/teacher/subjects.php' : '/staff/subjects.php';
 $error = '';
 
 $activeSchoolYear = $pdo->query(
@@ -25,20 +26,33 @@ $activeSchoolYear = $pdo->query(
 
 $studentSource = 'students s';
 $studentGradeColumn = 's.current_grade_level_id';
+$studentSectionColumn = 's.current_section_id';
+$teacherSections = [];
 $assignmentSql = '1 = 1';
 $assignmentParams = [];
-if ($user['role_name'] === 'Teacher') {
+if ($isTeacher) {
     $rosterSql = teacher_roster_membership_sql();
     $studentSource = "($rosterSql) roster
         INNER JOIN students s ON s.student_id = roster.student_id
         INNER JOIN sections sec ON sec.section_id = roster.section_id AND sec.school_year_id = roster.school_year_id
         INNER JOIN teacher_section_assignments a ON a.section_id = sec.section_id AND a.school_year_id = sec.school_year_id";
     $studentGradeColumn = 'sec.grade_level_id';
+    $studentSectionColumn = 'sec.section_id';
     $assignmentSql = 'a.teacher_user_id = :teacher AND a.school_year_id = :assignment_year';
     $assignmentParams = [
         'teacher' => $user['user_id'],
         'assignment_year' => $activeSchoolYear['school_year_id'] ?? 0,
     ];
+    $sectionQuery = $pdo->prepare(
+        'SELECT sec.section_id, sec.section_name, sec.grade_level_id, g.grade_level
+         FROM teacher_section_assignments a
+         JOIN sections sec ON sec.section_id = a.section_id AND sec.school_year_id = a.school_year_id
+         JOIN grade_levels g ON g.grade_level_id = sec.grade_level_id
+         WHERE a.teacher_user_id = :teacher AND a.school_year_id = :assignment_year
+         ORDER BY g.grade_level, sec.section_name'
+    );
+    $sectionQuery->execute($assignmentParams);
+    $teacherSections = array_column($sectionQuery->fetchAll(), null, 'section_id');
 }
 
 $studentList = $pdo->prepare(
@@ -48,7 +62,8 @@ $studentList = $pdo->prepare(
         s.first_name,
         s.middle_name,
         s.last_name,
-        g.grade_level
+        g.grade_level,
+        $studentSectionColumn AS section_id
      FROM $studentSource
      INNER JOIN grade_levels g
         ON $studentGradeColumn = g.grade_level_id
@@ -355,9 +370,40 @@ if ($selectedStudentId) {
     }
 }
 
+$currentSection = null;
+$sectionSubjects = [];
+if ($isTeacher && $teacherSections) {
+    $studentsById = array_column($students, null, 'student_id');
+    $studentSection = $selectedStudent ? $studentsById[$selectedStudentId]['section_id'] ?? null : null;
+    $requestedSection = filter_var($_GET['section'] ?? null, FILTER_VALIDATE_INT);
+    $currentSection = $teacherSections[$studentSection ?? $requestedSection] ?? reset($teacherSections);
+    $currentSectionId = (int) $currentSection['section_id'];
+    $students = array_values(array_filter($students, static fn (array $student): bool => (int) $student['section_id'] === $currentSectionId));
+
+    if (!$selectedStudent) {
+        $sectionCatalog = $pdo->prepare(
+            "SELECT sub.subject_code, sub.subject_name, COUNT(DISTINCT sse.student_id) AS enrolled_count
+             FROM subjects sub
+             LEFT JOIN ($rosterSql) roster ON roster.section_id = :section AND roster.school_year_id = :year
+             LEFT JOIN student_subject_enrollments sse ON sse.student_id = roster.student_id
+                AND sse.school_year_id = roster.school_year_id AND sse.subject_id = sub.subject_id AND sse.enrollment_status = 'Enrolled'
+             WHERE sub.grade_level_id = :grade
+             GROUP BY sub.subject_id, sub.subject_code, sub.subject_name
+             ORDER BY sub.subject_name"
+        );
+        $sectionCatalog->execute(['section' => $currentSectionId, 'year' => $assignmentParams['assignment_year'], 'grade' => $currentSection['grade_level_id']]);
+        $sectionSubjects = $sectionCatalog->fetchAll();
+    }
+}
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<?php if ($currentSection && $selectedStudent): ?>
+    <div class="portal-back-row">
+        <a class="portal-back-link" href="<?= BASE_URL . $subjectPath ?>?section=<?= $currentSectionId ?>">Back to Section Subjects</a>
+    </div>
+<?php endif; ?>
 <section class="form-card subject-management-card">
     <h1>Subject Management</h1>
 
@@ -380,13 +426,51 @@ require_once __DIR__ . '/../includes/header.php';
         </p>
     <?php endif; ?>
 
-    <div data-live-region="Subject student options">
+    <?php if ($currentSection && !$selectedStudent): ?>
+        <?php if (count($teacherSections) > 1): ?>
+            <form method="get" class="portal-form-toolbar">
+                <label>Section
+                    <select name="section">
+                        <?php foreach ($teacherSections as $section): ?>
+                            <option value="<?= (int) $section['section_id'] ?>" <?= $currentSectionId === (int) $section['section_id'] ? 'selected' : '' ?>>
+                                Grade <?= (int) $section['grade_level'] ?> · <?= e($section['section_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <button type="submit" class="button button-outline">View Section</button>
+            </form>
+        <?php endif; ?>
+        <div data-live-region="Section subjects">
+            <h2>Grade <?= (int) $currentSection['grade_level'] ?> · <?= e($currentSection['section_name']) ?> Subjects</h2>
+            <?php if (!$sectionSubjects): ?>
+                <p class="muted">No subjects are configured for this grade.</p>
+            <?php else: ?>
+                <div class="table-responsive">
+                    <table class="portal-row-table" aria-label="Section subjects">
+                        <thead><tr><th scope="col">Subject Code</th><th scope="col">Subject</th><th scope="col" class="portal-table-number">Students Enrolled</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($sectionSubjects as $sectionSubject): ?>
+                                <tr><td><?= e($sectionSubject['subject_code']) ?></td><td><?= e($sectionSubject['subject_name']) ?></td>
+                                    <td class="portal-table-number"><?= (int) $sectionSubject['enrolled_count'] ?></td></tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
+    <div data-live-region="Subject student options" class="<?= $currentSection && !$selectedStudent ? 'section-student-subjects' : '' ?>">
     <?php if (!$students): ?>
-        <p>No students are available for subject management.</p>
+        <p><?= $isTeacher && !$currentSection ? 'You have no assigned sections for this school year.' : 'No students are available for subject management.' ?></p>
     <?php else: ?>
-    <form method="GET" class="student-selection-form">
+    <form method="get" class="<?= $isTeacher ? 'portal-form-toolbar' : 'student-selection-form' ?>">
+        <?php if ($currentSection): ?>
+            <input type="hidden" name="section" value="<?= $currentSectionId ?>">
+        <?php endif; ?>
         <div class="form-group">
-            <label for="student_id">Select Student</label>
+            <label for="student_id"><?= $isTeacher ? 'Manage a Student’s Subjects' : 'Select Student' ?></label>
 
             <select name="student_id" id="student_id" required>
                 <option value="">-- Select a Student --</option>

@@ -62,7 +62,10 @@ require __DIR__ . '/../includes/header.php';
         <div class="teacher-roster-toolbar">
             <h2 id="teacher-roster-title">Class Roster</h2>
             <div class="teacher-roster-tools">
-                <button type="button" class="button button-primary" data-roster-print disabled>Print / Save as PDF</button>
+                <button type="button" class="button button-outline report-export-icon" data-roster-print
+                        aria-label="Print class roster" title="Print class roster" disabled>
+                    <?php require __DIR__ . '/../includes/print_icon.php'; ?>
+                </button>
                 <div class="teacher-roster-zoom" role="group" aria-label="Zoom">
                     <button type="button" class="button button-outline" data-roster-zoom-out aria-label="Zoom out" disabled>−</button>
                     <output aria-live="polite" aria-label="Zoom level">100%</output>

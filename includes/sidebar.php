@@ -150,7 +150,7 @@ $sidebarRelatedPages = [
     'sections.php' => ['section_details.php'],
     'my_applications.php' => ['edit_enrollment.php', 'scholarship_status.php'],
     'scholarship_programs.php' => ['add_scholarship_program.php', 'edit_scholarship_program.php'],
-    'student_records.php' => ['student_records_report.php', 'student_view.php'],
+    'student_records.php' => ['student_records_report.php', 'student_view.php', 'attendance.php'],
     'staff_records.php' => ['staff_records_report.php'],
 ];
 ?>

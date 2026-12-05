@@ -1,7 +1,7 @@
-<div class="portal-dashboard<?= isset($dashboardClass) ? ' ' . e($dashboardClass) : '' ?>">
+<div class="portal-dashboard<?= isset($dashboardClass) ? ' ' . e($dashboardClass) : '' ?>" data-shortcut-count="<?= count($dashboardLinks) ?>">
     <header class="portal-dashboard-heading<?= !empty($dashboardIntro) ? ' portal-dashboard-heading-with-intro' : '' ?>">
         <div>
-            <h1><?= e($dashboardHeading) ?></h1>
+            <h1>Welcome, <?= e($dashboardDisplayName ?? $sidebarDisplayName) ?></h1>
             <?php if (!empty($dashboardIntro)): ?>
                 <p><?= e($dashboardIntro) ?></p>
             <?php endif; ?>

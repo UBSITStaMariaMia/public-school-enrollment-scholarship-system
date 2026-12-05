@@ -3,8 +3,6 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('School Registrar');
 
-$user = current_user();
-$registrarName = $user['username'] ?? 'Registrar';
 
 $pageTitle = 'Registrar Dashboard';
 
@@ -17,7 +15,6 @@ $dashboardLinks = [
     ['Announcements', '/registrar/announcements.php', 'announcement', 'Publish and manage notices for the school community.'],
 ];
 $dashboardIntro = 'Manage enrollment applications, verify student documents, maintain student records, and generate enrollment reports.';
-$dashboardHeading = 'Welcome, ' . $registrarName;
 
 require_once __DIR__ . '/../includes/header.php';
 require __DIR__ . '/../includes/dashboard_shortcuts.php';
