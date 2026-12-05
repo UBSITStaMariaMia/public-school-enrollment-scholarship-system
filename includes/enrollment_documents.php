@@ -32,3 +32,11 @@ function enrollment_review_documents(string $type, array $saved): array
 
     return $checklist;
 }
+
+function student_enrollment_document_map(PDO $pdo, int $applicationId): array
+{
+    $query = $pdo->prepare('SELECT document_type, verification_status, remarks
+        FROM enrollment_documents WHERE application_id = :id');
+    $query->execute(['id' => $applicationId]);
+    return array_column($query->fetchAll(), null, 'document_type');
+}

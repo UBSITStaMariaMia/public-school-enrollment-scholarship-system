@@ -16,6 +16,7 @@ $announcements = [];
 try {
     $announcementQuery = $pdo->prepare(
         "SELECT
+            announcement_id,
             title,
             content,
             announcement_type,
@@ -34,7 +35,7 @@ try {
     http_response_code(500);
 }
 
-$viewingPublishedAnnouncements = http_response_code() !== 500;
+$viewedAnnouncements = $announcements;
 require_once __DIR__ . '/includes/header.php';
 ?>
 

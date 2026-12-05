@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_dialog_response.php';
 
 require_role('System Administrator', 'Scholarship Coordinator');
 
@@ -59,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'status' => $status
         ]);
 
-        redirect('/scholarship_coordinator/scholarship_programs.php?success=added');
+        portal_dialog_redirect('/scholarship_coordinator/scholarship_programs.php?success=added', 'program-' . (int) $pdo->lastInsertId());
 
     } catch (PDOException $ex) {
         error_log('Add scholarship program error: ' . $ex->getMessage());
@@ -84,12 +85,12 @@ require_once __DIR__ . '/../includes/header.php';
     Back to Scholarship Programs
     </a>
 </div>
-<section class="form-card form-card-wide scholarship-program-card">
+<section class="form-card form-card-wide scholarship-program-card" data-portal-dialog-fragment>
 
-    <h1>Add Scholarship Program</h1>
+    <h1 data-portal-dialog-page-only>Add Scholarship Program</h1>
 
     <?php if ($error): ?>
-        <p class="error-message"><?= e($error) ?></p>
+        <p class="error-message" role="alert" tabindex="-1" data-portal-dialog-errors><?= e($error) ?></p>
     <?php endif; ?>
 
     <form method="post" class="scholarship-program-form">
@@ -139,7 +140,7 @@ require_once __DIR__ . '/../includes/header.php';
             <button type="submit" class="button button-primary">Save Program</button>
             <a
                 href="<?= BASE_URL ?>/scholarship_coordinator/scholarship_programs.php"
-                class="button button-secondary"
+                class="button button-secondary" data-portal-dialog-page-only
             >
                 Cancel
             </a>

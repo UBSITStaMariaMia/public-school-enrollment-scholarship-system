@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_dialog_response.php';
 require_role('School Registrar');
 
 require_once __DIR__ . '/../includes/section_list_filters.php';
@@ -94,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 $_SESSION['section_feedback'] = 'Section created successfully.';
-                redirect('/registrar/sections.php' . $listQuery);
+                portal_dialog_redirect('/registrar/sections.php' . $listQuery, 'section-' . (int) $pdo->lastInsertId());
             } else {
                 $sectionId = filter_var($_POST['section_id'] ?? null, FILTER_VALIDATE_INT);
 
@@ -124,7 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 $_SESSION['section_feedback'] = 'Section updated successfully.';
-                redirect('/registrar/sections.php' . $listQuery);
+                portal_dialog_redirect('/registrar/sections.php' . $listQuery, 'section-' . $sectionId);
             }
         } else {
             throw new RuntimeException('Invalid section action.');
@@ -192,6 +193,11 @@ if ($showSectionForm) {
         $formGrade = $gradeId ?? $formGrade;
         $formYear = $yearId ?? $formYear;
     }
+    if ($error && ($_POST['action'] ?? '') === ($editingSection ? 'update' : 'create')) {
+        $formName = is_string($_POST['section_name'] ?? null) ? $_POST['section_name'] : $formName;
+        $formGrade = filter_var($_POST['grade_level_id'] ?? null, FILTER_VALIDATE_INT) ?: '';
+        $formYear = filter_var($_POST['school_year_id'] ?? null, FILTER_VALIDATE_INT) ?: '';
+    }
 } else {
     $conditions = [];
     $params = [];
@@ -234,13 +240,13 @@ require_once __DIR__ . '/../includes/header.php';
         <a class="portal-back-link" href="<?= e($listUrl) ?>">Back to sections</a>
     </div>
 <?php endif; ?>
-<section class="form-card form-card-wide">
+<section class="form-card form-card-wide"<?= $showSectionForm ? ' data-portal-dialog-fragment' : '' ?>>
     <?php if ($showSectionForm): ?>
-        <h1><?= e($pageTitle) ?></h1>
+        <h1 data-portal-dialog-page-only><?= e($pageTitle) ?></h1>
     <?php else: ?>
         <div class="portal-list-toolbar">
             <h1>Section Management</h1>
-            <a class="button button-primary portal-add-action" href="<?= e($addUrl) ?>"><span class="portal-add-icon" aria-hidden="true">+</span>Add Section</a>
+            <a class="button button-primary portal-add-action" href="<?= e($addUrl) ?>" data-portal-dialog="Add Section" data-portal-dialog-compact><span class="portal-add-icon" aria-hidden="true">+</span>Add Section</a>
         </div>
     <?php endif; ?>
 
@@ -249,7 +255,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <?php if ($error): ?>
-        <p class="error-message"><?= e($error) ?></p>
+        <p class="error-message" role="alert" tabindex="-1" data-portal-dialog-errors><?= e($error) ?></p>
     <?php endif; ?>
 
     <?php if ($showSectionForm): ?>
@@ -293,7 +299,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div class="section-form-actions">
                 <button class="button button-primary" type="submit"><?= $editingSection ? 'Save Changes' : 'Add Section' ?></button>
-                <a class="button button-outline" href="<?= e($listUrl) ?>">Cancel</a>
+                <a class="button button-outline" href="<?= e($listUrl) ?>" data-portal-dialog-page-only>Cancel</a>
             </div>
         </form>
     <?php else: ?>
@@ -366,7 +372,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             <tbody>
                 <?php foreach ($sections as $row): ?>
-                    <tr>
+                    <tr id="section-<?= (int) $row['section_id'] ?>">
                         <td><?= e($row['section_name']) ?></td>
                         <td><?= e($row['grade_level']) ?></td>
                         <td><?= e($row['school_year']) ?></td>
@@ -386,12 +392,14 @@ require_once __DIR__ . '/../includes/header.php';
                                 <div class="portal-row-action-panel">
                                     <a class="button button-outline portal-record-action"
                                        href="<?= e(BASE_URL . '/registrar/section_details.php?' . http_build_query($sectionFilters + ['section' => (int) $row['section_id']])) ?>"
-                                       aria-label="<?= e('View section ' . $row['section_name']) ?>">
+                                       aria-label="<?= e('View section ' . $row['section_name']) ?>"
+                                       data-portal-dialog="<?= e($row['section_name'] . ' · Section Details') ?>">
                                         View
                                     </a>
                                     <a
                                         class="button button-outline portal-record-action"
                                         href="<?= e($listPath . '?' . http_build_query($sectionFilters + ['edit' => (int) $row['section_id']])) ?>"
+                                        data-portal-dialog="Edit Section" data-portal-dialog-compact
                                     >
                                         Edit
                                     </a>
@@ -497,4 +505,5 @@ require_once __DIR__ . '/../includes/header.php';
     white-space: nowrap;
 }
 </style>
+<?php $usePortalDialog = !$showSectionForm; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

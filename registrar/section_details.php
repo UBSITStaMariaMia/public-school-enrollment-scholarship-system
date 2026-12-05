@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_dialog_response.php';
 require_role('School Registrar');
 
 require_once __DIR__ . '/../includes/section_list_filters.php';
@@ -85,7 +86,7 @@ if (!$section) {
             }
 
             $_SESSION['section_teacher_feedback'] = ['section_id' => $sectionId, 'message' => $success];
-            redirect($detailPath);
+            portal_dialog_redirect($detailPath);
         } catch (PDOException $exception) {
             $error = (int) ($exception->errorInfo[1] ?? 0) === 1062
                 ? ($assignedSubjectId ? 'This teacher is already assigned to that subject in this section.' : 'This teacher is already assigned to this section.')
@@ -142,15 +143,15 @@ require_once __DIR__ . '/../includes/header.php';
     </a>
 </div>
 
-<?php if ($success): ?>
-    <p class="success-message" role="status"><?= e($success) ?></p>
-<?php endif; ?>
-<?php if ($error): ?>
-    <p class="error-message" role="alert"><?= e($error) ?></p>
-<?php endif; ?>
-
 <section class="form-card <?= $showAssignForm && $section ? 'form-card-narrow' : 'form-card-wide' ?>"
-         <?= !$showAssignForm ? 'data-live-region="Section details"' : '' ?>>
+         <?= !$showAssignForm ? 'data-live-region="Section details" data-portal-dialog-fragment' : '' ?>>
+    <?php if ($success): ?>
+        <p class="success-message" role="status"><?= e($success) ?></p>
+    <?php endif; ?>
+    <?php if ($error): ?>
+        <p class="error-message" role="alert" tabindex="-1" data-portal-dialog-errors><?= e($error) ?></p>
+    <?php endif; ?>
+
     <?php if (!$section): ?>
         <h1>Section Not Found</h1>
         <p>This section may have been removed. Return to Section Management to choose another section.</p>
@@ -229,7 +230,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="muted"><?= $teacherFilters ? 'No active teachers match your search and subject filter.' : 'There are no active teachers available to assign.' ?></p>
         <?php endif; ?>
     <?php else: ?>
-        <h1><?= e($section['section_name']) ?></h1>
+        <h1 data-portal-dialog-page-only><?= e($section['section_name']) ?></h1>
         <p>Grade <?= (int) $section['grade_level'] ?> · School year <?= e($section['school_year']) ?></p>
 
         <div class="portal-list-toolbar">

@@ -14,13 +14,20 @@ $status = (string) ($_GET['status'] ?? '');
 $participation = (string) ($_GET['participation'] ?? '');
 $search = trim((string) ($_GET['search'] ?? ''));
 
+$renewalLabels = [
+    'Eligible' => 'Eligible',
+    'Not Eligible' => 'Not Eligible',
+    'Pending' => 'Pending Evaluation',
+    'Not Monitored' => 'Not Yet Evaluated',
+];
+
 $where = ["sa.application_status = 'Approved'"];
 $params = [];
 if ($schoolYear) { $where[] = 'sa.school_year_id = :school_year'; $params['school_year'] = $schoolYear; }
 if ($program) { $where[] = 'sa.program_id = :program'; $params['program'] = $program; }
 if ($grade) { $where[] = 's.current_grade_level_id = :grade'; $params['grade'] = $grade; }
 if ($section) { $where[] = 's.current_section_id = :section'; $params['section'] = $section; }
-if (in_array($status, ['Eligible', 'Not Eligible', 'Pending', 'Not Monitored'], true)) {
+if (isset($renewalLabels[$status])) {
     $where[] = $status === 'Not Monitored'
         ? 'sm.monitoring_id IS NULL'
         : 'sm.renewal_eligibility = :renewal_status';
@@ -62,7 +69,8 @@ try {
     $summaryQuery = $pdo->prepare("SELECT COUNT(*) AS total,
         SUM(sm.renewal_eligibility = 'Eligible') AS eligible,
         SUM(sm.renewal_eligibility = 'Not Eligible') AS not_eligible,
-        SUM(sm.monitoring_id IS NULL OR sm.renewal_eligibility = 'Pending') AS pending,
+        SUM(sm.renewal_eligibility = 'Pending') AS pending,
+        SUM(sm.monitoring_id IS NULL) AS not_evaluated,
         SUM(sm.participation_status = 'Removed') AS removed
         $from WHERE $whereSql");
     $summaryQuery->execute($params);
@@ -89,7 +97,7 @@ require_once __DIR__ . '/../includes/header.php';
 <style>
     .renewal-page { display:grid; grid-template-columns:minmax(0, 1fr); gap:24px; }
     .renewal-page > * { min-width:0; }
-    .renewal-overview { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+    .renewal-overview { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
     .renewal-stat { min-width:0; padding:17px 16px; border:1px solid var(--line); border-top:4px solid #9b6a7b; border-radius:10px; background:#fff; }
     .renewal-stat.eligible { border-top-color:#278451; }
     .renewal-stat.ineligible { border-top-color:#bd4242; }
@@ -136,13 +144,14 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="renewal-stat"><span>Total Approved Scholars</span><strong><?= number_format((int) ($summary['total'] ?? 0)) ?></strong><small>Approved scholarship applications</small></div>
             <div class="renewal-stat eligible"><span>Eligible for Renewal</span><strong><?= number_format((int) ($summary['eligible'] ?? 0)) ?></strong><small>Qualified for next school year</small></div>
             <div class="renewal-stat ineligible"><span>Not Eligible</span><strong><?= number_format((int) ($summary['not_eligible'] ?? 0)) ?></strong><small>Does not meet renewal requirements</small></div>
-            <div class="renewal-stat pending"><span>Pending Evaluation</span><strong><?= number_format((int) ($summary['pending'] ?? 0)) ?></strong><small>Awaiting coordinator evaluation</small></div>
-            <div class="renewal-stat removed"><span>Removed from Program</span><strong><?= number_format((int) ($summary['removed'] ?? 0)) ?></strong><small>Moved to regular program</small></div>
+            <div class="renewal-stat pending"><span>Pending Evaluation</span><strong><?= number_format((int) ($summary['pending'] ?? 0)) ?></strong><small>Evaluation started</small></div>
+            <div class="renewal-stat removed"><span>Not Yet Evaluated</span><strong><?= number_format((int) ($summary['not_evaluated'] ?? 0)) ?></strong><small>No monitoring record yet</small></div>
+            <div class="renewal-stat removed"><span>Removed from Program</span><strong><?= number_format((int) ($summary['removed'] ?? 0)) ?></strong><small>Latest participation status</small></div>
         </div>
     </div>
 
     <div>
-        <div class="renewal-section-title"><h2>Find Renewal Records</h2><span class="muted">Use filters to narrow the list</span></div>
+        <div class="renewal-section-title"><h2>Find Renewal Records</h2></div>
         <form method="get" class="table-search-form">
         <div class="table-search-toolbar">
             <div class="table-search-field">
@@ -180,7 +189,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </label>
                         <label>Renewal Eligibility
                             <select name="status"><option value="">All Statuses</option>
-                                <?php foreach (['Eligible', 'Not Eligible', 'Pending', 'Not Monitored'] as $item): ?><option value="<?= e($item) ?>" <?= $status === $item ? 'selected' : '' ?>><?= e($item) ?></option><?php endforeach; ?>
+                                <?php foreach ($renewalLabels as $item => $label): ?><option value="<?= e($item) ?>" <?= $status === $item ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
                             </select>
                         </label>
                         <label>Participation Status
@@ -201,13 +210,17 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="renewal-records" data-live-region="Renewal records">
         <div class="renewal-records-head">
-            <div><h2>Monitoring Records</h2><p><?= number_format(count($records)) ?> approved <?= count($records) === 1 ? 'scholar' : 'scholars' ?> found</p></div>
+            <div><h2>Renewal Eligibility by Scholar</h2><p><?= number_format(count($records)) ?> approved <?= count($records) === 1 ? 'scholar' : 'scholars' ?> found</p></div>
             <span class="muted">Approved Applications Only</span>
         </div>
         <?php if (!$records): ?>
             <div class="renewal-empty">
-                <h3><?= (!$schoolYear && !$program && !$grade && !$section && $status === '' && $participation === '' && $search === '') ? 'No approved scholars yet' : 'No matching renewal records' ?></h3>
-                <p><?= (!$schoolYear && !$program && !$grade && !$section && $status === '' && $participation === '' && $search === '') ? 'Approved scholarship applications will appear here after the Scholarship Coordinator approves them.' : 'Try adjusting your filters or clearing them to view all approved scholars.' ?></p>
+                <?php if (!$schoolYear && !$program && !$grade && !$section && $status === '' && $participation === '' && $search === ''): ?>
+                    <h3>No approved scholars yet</h3>
+                    <p>Approved scholarship applications will appear here after the Scholarship Coordinator approves them.</p>
+                <?php else: ?>
+                    <h3>No matching renewal records</h3>
+                <?php endif; ?>
             </div>
         <?php else: ?>
             <div class="renewal-table-wrap table-responsive">
@@ -227,7 +240,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><?= e($record['academic_performance'] ?: '—') ?></td>
                             <td><?= e($record['behavior_remarks'] ?: '—') ?></td>
                             <td><span class="scholarship-status-label <?= e(scholarship_status_class($record['participation_status'] ?? '')) ?>"><?= e($record['participation_status'] ?: 'Not Monitored') ?></span></td>
-                            <td><span class="scholarship-status-label <?= e(scholarship_status_class($renewalStatus)) ?>"><?= e($renewalStatus) ?></span></td>
+                            <td><span class="scholarship-status-label <?= e(scholarship_status_class($renewalStatus)) ?>"><?= e($renewalLabels[$renewalStatus] ?? $renewalStatus) ?></span></td>
                             <td><?= e($record['monitoring_date'] ?: '—') ?></td>
                         </tr>
                     <?php endforeach; ?>

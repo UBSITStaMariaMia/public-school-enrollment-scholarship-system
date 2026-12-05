@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_dialog_response.php';
 require_once __DIR__ . '/../includes/scholarship_status.php';
 require_role('System Administrator','Scholarship Coordinator');
 $pageTitle='Scholarship Monitoring';$error='';$success = ($_GET['saved'] ?? '') === '1' ? 'Scholarship monitoring record saved.' : '';
@@ -10,7 +11,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   if(!$appId||!in_array($participation,['Qualified','Currently Enrolled','Removed'],true)||!in_array($eligibility,['Eligible','Not Eligible','Pending'],true)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date))throw new RuntimeException('Complete the monitoring fields with valid values.');
   $check=$pdo->prepare("SELECT scholarship_application_id FROM scholarship_applications WHERE scholarship_application_id=:id AND application_status='Approved'");$check->execute(['id'=>$appId]);if(!$check->fetch())throw new RuntimeException('Select an approved scholarship application.');
   $q=$pdo->prepare('INSERT INTO scholarship_monitoring(scholarship_application_id,academic_performance,behavior_remarks,participation_status,renewal_eligibility,monitoring_date) VALUES(:app,:performance,:behavior,:participation,:eligibility,:date)');
-  $q->execute(['app'=>$appId,'performance'=>$performance?:null,'behavior'=>$behavior?:null,'participation'=>$participation,'eligibility'=>$eligibility,'date'=>$date]);redirect('/scholarship_coordinator/scholarship_monitoring.php?saved=1');
+  $q->execute(['app'=>$appId,'performance'=>$performance?:null,'behavior'=>$behavior?:null,'participation'=>$participation,'eligibility'=>$eligibility,'date'=>$date]);portal_dialog_redirect('/scholarship_coordinator/scholarship_monitoring.php?saved=1', 'monitoring-' . $appId);
  }catch(PDOException $ex){error_log('Scholarship monitoring: '.$ex->getMessage());$error='Unable to save the monitoring record.';}catch(RuntimeException $ex){$error=$ex->getMessage();}
 }
 $showForm = ($_GET['add'] ?? '') === '1' || ($_SERVER['REQUEST_METHOD'] === 'POST' && $error !== '');
@@ -67,20 +68,20 @@ require_once __DIR__.'/../includes/header.php';
     <a class="portal-back-link" href="?">Back to scholarship monitoring</a>
 </div>
 <?php endif; ?>
-<section class="form-card form-card-wide">
+<section class="form-card form-card-wide"<?= $showForm || ($showHistory && $history !== 'all') ? ' data-portal-dialog-fragment' : '' ?>>
     <div class="portal-page-actions scholarship-page-toolbar">
-        <h1><?= $showForm ? 'New Monitoring Record' : e($pageTitle) ?></h1>
+        <h1 data-portal-dialog-page-only><?= $showForm ? 'New Monitoring Record' : e($pageTitle) ?></h1>
         <?php if (!$showForm && !$showHistory): ?>
             <div class="form-actions">
                 <a class="button button-outline" href="?history=all">All Monitoring History</a>
                 <?php if ($approved): ?>
-                    <a class="button button-primary portal-add-action" href="?add=1"><span class="portal-add-icon" aria-hidden="true">+</span> New Monitoring Record</a>
+                    <a class="button button-primary portal-add-action" href="?add=1" data-portal-dialog="New Monitoring Record"><span class="portal-add-icon" aria-hidden="true">+</span> New Monitoring Record</a>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
     </div>
     <?php if ($success): ?><p class="success-message" role="status"><?= e($success) ?></p><?php endif; ?>
-    <?php if ($error): ?><p class="error-message" role="alert"><?= e($error) ?></p><?php endif; ?>
+    <?php if ($error): ?><p class="error-message" role="alert" tabindex="-1" data-portal-dialog-errors><?= e($error) ?></p><?php endif; ?>
     <?php if ($showForm): ?>
         <form method="post" class="form-grid two-columns">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -113,7 +114,7 @@ require_once __DIR__.'/../includes/header.php';
             </label>
             <div class="form-actions scholarship-form-footer">
                 <button class="button button-primary" type="submit">Save Monitoring Record</button>
-                <a class="button button-outline" href="?">Cancel</a>
+                <a class="button button-outline" href="?" data-portal-dialog-page-only>Cancel</a>
             </div>
         </form>
     <?php elseif ($showHistory): ?>
@@ -170,7 +171,7 @@ require_once __DIR__.'/../includes/header.php';
                     $applicationId = (int) $scholar['scholarship_application_id'];
                     $scholarName = $scholar['last_name'] . ', ' . $scholar['first_name'];
                     ?>
-                    <tr>
+                    <tr id="monitoring-<?= $applicationId ?>">
                         <td><?= e($scholarName) ?></td>
                         <td><?= e($scholar['program_name']) ?></td>
                         <td><?= e($scholar['school_year']) ?></td>
@@ -188,8 +189,8 @@ require_once __DIR__.'/../includes/header.php';
                                 <?php $rowActionLabel = 'More actions for ' . $scholarName; ?>
                                 <?php require __DIR__ . '/../includes/row_action_trigger.php'; ?>
                                 <div class="portal-row-action-panel">
-                                    <a class="button button-outline portal-record-action" href="?history=<?= $applicationId ?>">View history</a>
-                                    <a class="button button-outline portal-record-action" href="?add=1&amp;scholar=<?= $applicationId ?>">Add record</a>
+                                    <a class="button button-outline portal-record-action" href="?history=<?= $applicationId ?>" data-portal-dialog="Monitoring History">View history</a>
+                                    <a class="button button-outline portal-record-action" href="?add=1&amp;scholar=<?= $applicationId ?>" data-portal-dialog="New Monitoring Record">Add record</a>
                                 </div>
                             </details>
                         </td>
@@ -201,4 +202,5 @@ require_once __DIR__.'/../includes/header.php';
         </div>
     <?php endif; ?>
 </section>
+<?php $usePortalDialog = !$showForm && !$showHistory; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

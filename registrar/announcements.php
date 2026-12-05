@@ -33,6 +33,8 @@ if (!in_array($activeTab, $announcementTabs, true)) {
     $activeTab = 'Published';
 }
 $announcementListUrl = BASE_URL . '/registrar/announcements.php?' . http_build_query(['view' => $activeTab]);
+$isAddingAnnouncement = ($_GET['add'] ?? '') === '1' && !isset($_GET['edit']);
+$announcementDialog = ($_GET['editor'] ?? '') === 'dialog' && ($isAddingAnnouncement || isset($_GET['edit']));
 $showAnnouncementEditor = ($_GET['add'] ?? '') === '1' || isset($_GET['edit'])
     || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save');
 
@@ -67,6 +69,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $scheduleQuery->execute(['id' => $values['announcement_id']]);
             $savedSchedule = $scheduleQuery->fetch() ?: [];
+            if (!$savedSchedule) {
+                $errors[] = 'Announcement not found.';
+            }
+        }
+        if ($announcementDialog && (string) ($_GET['edit'] ?? '') !== $values['announcement_id']) {
+            $errors[] = 'Invalid announcement selected.';
         }
         $publicationMode = is_string($_POST['publication_mode'] ?? null) ? $_POST['publication_mode'] : '';
         if ($savedSchedule) {
@@ -167,7 +175,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             try {
 
-                $publishDateValue = $publishDate->format('Y-m-d H:i:s');
+                $publishDateValue = $publicationMode === 'keep'
+                    ? $savedSchedule['publish_date']
+                    : $publishDate->format('Y-m-d H:i:s');
 
                 $expiryDateValue = $expiryDate
                     ? $expiryDate->format('Y-m-d H:i:s')
@@ -244,7 +254,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif ($savedTab === 'Published' && $publishDate > $scheduleNow) {
                     $savedTab = 'Scheduled';
                 }
-                redirect('/registrar/announcements.php?' . http_build_query(['view' => $savedTab, 'saved' => 1]));
+                $savedPath = '/registrar/announcements.php?' . http_build_query(['view' => $savedTab, 'saved' => 1]);
+                if ($announcementDialog) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    header('Cache-Control: no-store');
+                    $savedId = (int) ($values['announcement_id'] !== '' ? $values['announcement_id'] : $pdo->lastInsertId());
+                    echo json_encode([
+                        'location' => BASE_URL . $savedPath,
+                        'rowId' => $savedTab === $activeTab ? 'announcement-' . $savedId : null,
+                    ]);
+                    exit;
+                }
+                redirect($savedPath);
 
             } catch (Throwable $exception) {
 
@@ -258,8 +279,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    /* Delete announcement */
-    if ($action === 'delete' && !$errors) {
+    if (in_array($action, ['archive', 'delete'], true) && !$errors) {
 
         $announcementId = filter_var(
             $_POST['announcement_id'] ?? null,
@@ -274,25 +294,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             try {
 
-                $deleteQuery = $pdo->prepare(
-                    'DELETE FROM announcements
-                     WHERE announcement_id = :announcement_id'
-                );
+                $archive = $action === 'archive';
+                $query = $pdo->prepare($archive
+                    ? "UPDATE announcements SET status = 'Archived' WHERE announcement_id = :id"
+                    : 'DELETE FROM announcements WHERE announcement_id = :id');
+                $query->execute(['id' => $announcementId]);
 
-                $deleteQuery->execute([
-                    'announcement_id' => $announcementId
-                ]);
-
-                redirect('/registrar/announcements.php?' . http_build_query(['view' => $activeTab, 'deleted' => 1]));
+                $result = $archive ? ['view' => 'Archived', 'archived' => 1] : ['view' => $activeTab, 'deleted' => 1];
+                redirect('/registrar/announcements.php?' . http_build_query($result));
 
             } catch (Throwable $exception) {
 
                 error_log(
-                    'Announcement deletion error: ' .
+                    'Announcement ' . $action . ' error: ' .
                     $exception->getMessage()
                 );
 
-                $errors[] = 'The announcement could not be deleted.';
+                $errors[] = $action === 'archive' ? 'The announcement could not be archived.' : 'The announcement could not be deleted.';
             }
         }
     }
@@ -301,6 +319,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 /* Display success messages */
 if (isset($_GET['saved'])) {
     $success = 'Announcement saved successfully.';
+}
+
+if (isset($_GET['archived'])) {
+    $success = 'Announcement archived successfully.';
 }
 
 if (isset($_GET['deleted'])) {
@@ -331,6 +353,14 @@ if (
         $announcement = $editQuery->fetch();
 
         if ($announcement) {
+            $savedSchedule = $announcement;
+            $publicationOptions['archive'] = 'Archive';
+            if ($announcement['status'] === 'Published') {
+                $publicationOptions['keep'] = 'Keep current publication date';
+                $publicationMode = 'keep';
+            } elseif ($announcement['status'] === 'Archived') {
+                $publicationMode = 'archive';
+            }
 
             $values = [
                 'announcement_id' => (string) $announcement['announcement_id'],
@@ -351,6 +381,20 @@ if (
             $errors[] = 'Announcement not found.';
         }
     }
+}
+
+if ($announcementDialog) {
+    header('Cache-Control: no-store');
+    if (!$isAddingAnnouncement && $values['announcement_id'] === '') {
+        http_response_code(404);
+        if (!$errors) {
+            $errors[] = 'Announcement not found.';
+        }
+    } elseif ($errors) {
+        http_response_code(422);
+    }
+    require __DIR__ . '/../includes/announcement_editor.php';
+    exit;
 }
 
 /* Get all announcements */
@@ -382,7 +426,7 @@ foreach ($announcements as $announcement) {
 }
 $announcements = array_filter($announcements, static fn(array $item): bool => $item['list_status'] === $activeTab);
 
-$viewingPublishedAnnouncements = !$showAnnouncementEditor && $activeTab === 'Published';
+$viewedAnnouncements = !$showAnnouncementEditor && $activeTab === 'Published' ? $announcements : [];
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -400,7 +444,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php else: ?>
         <div class="portal-page-actions">
             <h1>Announcement Management</h1>
-            <a class="button button-primary portal-add-action" href="<?= e($announcementListUrl . '&add=1') ?>"><span class="portal-add-icon" aria-hidden="true">+</span>New Announcement</a>
+            <a class="button button-primary portal-add-action" href="<?= e($announcementListUrl . '&add=1') ?>" data-portal-dialog="New Announcement" data-portal-dialog-query="editor=dialog"><span class="portal-add-icon" aria-hidden="true">+</span>New Announcement</a>
         </div>
     <?php endif; ?>
 
@@ -417,147 +461,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endforeach; ?>
 
     <?php if ($showAnnouncementEditor): ?>
-    <div class="announcement-form-card">
-        <form method="post" class="announcement-form">
-
-            <input
-                type="hidden"
-                name="csrf_token"
-                value="<?= e(csrf_token()) ?>"
-            >
-
-            <input
-                type="hidden"
-                name="action"
-                value="save"
-            >
-
-            <input
-                type="hidden"
-                name="announcement_id"
-                value="<?= e($values['announcement_id']) ?>"
-            >
-
-            <label>
-                Announcement Title
-
-                <input
-                    type="text"
-                    name="title"
-                    maxlength="200"
-                    placeholder="Enter announcement title"
-                    value="<?= e($values['title']) ?>"
-                    required
-                >
-            </label>
-
-            <label>
-                Announcement Category
-
-                <select name="announcement_type" required>
-
-                    <?php foreach ($announcementTypes as $type => $label): ?>
-                        <option
-                            value="<?= e($type) ?>"
-                            <?= $values['announcement_type'] === $type ? 'selected' : '' ?>
-                        >
-                            <?= e($label) ?>
-                        </option>
-                    <?php endforeach; ?>
-
-                </select>
-            </label>
-
-            <label>
-                Announcement Details
-
-                <textarea
-                    name="content"
-                    placeholder="Write the announcement details here..."
-                    required
-                ><?= e($values['content']) ?></textarea>
-            </label>
-
-            <label>
-                Publication
-                <select name="publication_mode" id="announcementPublicationMode" required>
-                    <?php foreach ($publicationOptions as $choice => $caption): ?>
-                        <option value="<?= e($choice) ?>" <?= $publicationMode === $choice ? 'selected' : '' ?>>
-                            <?= e($caption) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
-
-            <?php foreach (['publish_date' => 'Publication', 'expiry_date' => 'Expiry'] as $field => $label): ?>
-                <?php
-                [$selectedDay, $selectedTime] = array_pad(explode('T', $values[$field], 2), 2, '');
-                $savedDay = substr($savedSchedule[$field] ?? '', 0, 10);
-                $hasPastDate = $savedDay !== '' && $savedDay < $today;
-                $keepPastDate = $hasPastDate && $savedDay === $selectedDay;
-                $isPublication = $field === 'publish_date';
-                $required = $isPublication && $publicationMode === 'schedule';
-                ?>
-                <?php if (!$isPublication && $hasPastDate): ?>
-                    <p class="muted">
-                        Previous <?= e(strtolower($label)) ?>: <?= e(substr($savedSchedule[$field], 0, 16)) ?>.
-                        Enter a new date and time to replace it.
-                    </p>
-                <?php endif; ?>
-                <div class="form-grid two-columns" <?= $isPublication ? 'id="announcementScheduleFields"' : '' ?>>
-                    <label>
-                        <?= e($label) ?> Date<?= $field === 'expiry_date' ? ' (optional)' : '' ?>
-                        <input type="date" name="<?= e($field) ?>" min="<?= e($today) ?>"
-                            value="<?= e($keepPastDate ? '' : $selectedDay) ?>" <?= $required ? 'required' : '' ?>>
-                    </label>
-                    <label>
-                        <?= e($label) ?> Time<?= $field === 'expiry_date' ? ' (optional)' : '' ?>
-                        <input type="time" name="<?= e($field) ?>_time"
-                            value="<?= e($keepPastDate ? '' : $selectedTime) ?>" <?= $required ? 'required' : '' ?>>
-                    </label>
-                </div>
-                <?php if ($field === 'expiry_date' && $hasPastDate): ?>
-                    <label style="display: block">
-                        <input type="checkbox" name="remove_past_expiry" value="1"
-                            <?= isset($_POST['remove_past_expiry']) ? 'checked' : '' ?>>
-                        Remove the previous expiry date
-                    </label>
-                <?php endif; ?>
-            <?php endforeach; ?>
-
-            <div class="announcement-form-actions">
-
-                <button
-                    type="submit"
-                    class="button button-primary"
-                >
-                    <?= $values['announcement_id'] !== ''
-                        ? 'Save Changes'
-                        : 'Create Announcement' ?>
-                </button>
-
-                <a href="<?= e($announcementListUrl) ?>" class="button button-outline">Cancel</a>
-
-            </div>
-
-        </form>
-        <script>
-            const publicationMode = document.getElementById('announcementPublicationMode');
-            const scheduleFields = document.getElementById('announcementScheduleFields');
-            function updateScheduleFields() {
-                const scheduled = publicationMode.value === 'schedule';
-                scheduleFields.hidden = !scheduled;
-                scheduleFields.style.display = scheduled ? '' : 'none';
-                scheduleFields.querySelectorAll('input').forEach(function (input) {
-                    input.disabled = !scheduled;
-                    input.required = scheduled;
-                });
-            }
-            publicationMode.addEventListener('change', updateScheduleFields);
-            updateScheduleFields();
-        </script>
-
-    </div>
+        <?php require __DIR__ . '/../includes/announcement_editor.php'; ?>
 
     <?php else: ?>
     <nav class="application-status-links" aria-label="Announcement status" data-live-region="Announcement counts">
@@ -596,7 +500,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                         <?php foreach ($announcements as $announcement): ?>
 
-                            <tr>
+                            <tr id="announcement-<?= (int) $announcement['announcement_id'] ?>">
 
                                 <td>
                                     <strong>
@@ -630,10 +534,20 @@ require_once __DIR__ . '/../includes/header.php';
                                         <div class="portal-row-action-panel">
                                             <a
                                                 href="<?= e($announcementListUrl . '&edit=' . (int) $announcement['announcement_id']) ?>"
+                                                data-portal-dialog="Edit Announcement" data-portal-dialog-query="editor=dialog"
                                                 class="button button-outline portal-record-action"
                                             >
                                                 Edit
                                             </a>
+
+                                            <?php if ($announcement['status'] !== 'Archived'): ?>
+                                                <form method="post">
+                                                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                                                    <input type="hidden" name="action" value="archive">
+                                                    <input type="hidden" name="announcement_id" value="<?= (int) $announcement['announcement_id'] ?>">
+                                                    <button type="submit" class="button button-outline portal-record-action">Archive</button>
+                                                </form>
+                                            <?php endif; ?>
 
                                             <form
                                                 method="post"
@@ -687,4 +601,6 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 </section>
 
+<?php $usePortalDialog = !$showAnnouncementEditor; ?>
+<script src="<?= BASE_URL ?>/assets/js/announcement_editor.js?v=3" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

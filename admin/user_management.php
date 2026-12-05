@@ -1,6 +1,7 @@
 
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_dialog_response.php';
 
 require_role('System Administrator');
 
@@ -145,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $receipts = $_SESSION['staff_creation_receipts'] ?? [];
                     $receipts[$receipt] = ['username' => $username, 'employee_id' => $employeeId];
                     $_SESSION['staff_creation_receipts'] = array_slice($receipts, -5, null, true);
-                    redirect('/admin/user_management.php?' . http_build_query($listQuery + ['created' => $receipt]));
+                    portal_dialog_redirect('/admin/user_management.php?' . http_build_query($listQuery + ['created' => $receipt]));
                 } catch (PDOException $exception) {
                     if ($pdo->inTransaction()) {
                         $pdo->rollBack();
@@ -296,7 +297,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                             $_SESSION['user_management_type'] = 'success';
 
-                            redirect($listPath);
+                            portal_dialog_redirect($listPath, 'staff-' . $targetUserId);
                         }
                     }
 
@@ -583,15 +584,15 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 <?php endif; ?>
 
-<section class="form-card">
-    <h1><?= $editAccount ? 'Edit Staff Account' : ($showCreateForm ? 'Create Staff Account' : 'User Management') ?></h1>
+<section class="form-card"<?= $showAccountForm ? ' data-portal-dialog-fragment' : '' ?>>
+    <h1 data-portal-dialog-page-only><?= $editAccount ? 'Edit Staff Account' : ($showCreateForm ? 'Create Staff Account' : 'User Management') ?></h1>
 
     <?php if ($message): ?>
         <p class="alert alert-success" role="status"><?= e($message) ?></p>
     <?php endif; ?>
 
     <?php if ($errors): ?>
-        <div class="alert alert-error" role="alert">
+        <div class="alert alert-error" role="alert" tabindex="-1" data-portal-dialog-errors>
             <ul>
                 <?php foreach ($errors as $error): ?>
                     <li><?= e($error) ?></li>
@@ -716,7 +717,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <a
                     href="<?= e($listUrl) ?>"
-                    class="button button-outline"
+                    class="button button-outline" data-portal-dialog-page-only
                 >
                     Cancel
                 </a>
@@ -794,14 +795,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <button type="submit" class="button button-primary">
                     Create Staff Account
                 </button>
-                <a href="<?= e($listUrl) ?>" class="button button-outline">Cancel</a>
+                <a href="<?= e($listUrl) ?>" class="button button-outline" data-portal-dialog-page-only>Cancel</a>
             </div>
         </form>
 
     <?php else: ?>
         <div class="portal-list-toolbar">
             <h2 id="staff-accounts-heading">Staff Accounts</h2>
-            <a class="button button-primary portal-add-action" href="<?= e($listUrl . ($listQuery ? '&' : '?') . 'new=1') ?>">
+            <a class="button button-primary portal-add-action" href="<?= e($listUrl . ($listQuery ? '&' : '?') . 'new=1') ?>" data-portal-dialog="Create Staff Account">
                 <span class="portal-add-icon" aria-hidden="true">+</span>Add Staff Account
             </a>
         </div>
@@ -859,7 +860,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                         <?php foreach ($staffAccounts as $staff): ?>
 
-                            <tr>
+                            <tr id="staff-<?= (int) $staff['user_id'] ?>">
                                 <td><?= e($staff['username']) ?></td>
 
                                 <td><?= e($staff['email']) ?></td>
@@ -886,6 +887,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         <div class="portal-row-action-panel">
                                             <a
                                                 href="<?= e($listUrl . ($listQuery ? '&' : '?') . 'edit=' . (int) $staff['user_id']) ?>"
+                                                data-portal-dialog="Edit Staff Account"
                                                 class="button button-outline portal-record-action"
                                             >
                                                 Edit
@@ -966,17 +968,6 @@ require_once __DIR__ . '/../includes/header.php';
 </section>
 
 <?php endif; ?>
-<?php if ($showAccountForm): ?>
-    <script>
-        document.querySelectorAll('[data-teacher-subject-field]').forEach(field => {
-            const role = field.closest('form').elements.role_name;
-            const syncSubject = () => {
-                field.hidden = role.value !== 'Teacher';
-                field.querySelector('select').disabled = field.hidden;
-            };
-            role.addEventListener('change', syncSubject);
-            syncSubject();
-        });
-    </script>
-<?php endif; ?>
+<?php $usePortalDialog = !$showAccountForm && !$createdAccount; ?>
+<script src="<?= BASE_URL ?>/assets/js/staff_account_form.js?v=1" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

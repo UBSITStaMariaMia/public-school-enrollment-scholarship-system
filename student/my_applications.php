@@ -29,25 +29,6 @@ require_once __DIR__ . '/../includes/enrollment_documents.php';
 $applications = student_enrollment_applications($pdo, $studentId);
 $scholarships = student_scholarship_applications($pdo, $studentId);
 
-/* Get supporting document records for each enrollment application */
-$documentsByApplication = [];
-
-$documentQuery = $pdo->prepare(
-    'SELECT
-        document_type, verification_status, remarks
-     FROM enrollment_documents
-     WHERE application_id = :application_id'
-);
-
-foreach ($applications as $application) {
-    $documentQuery->execute([
-        'application_id' => $application['application_id']
-    ]);
-
-    $documentsByApplication[$application['application_id']] =
-        $documentQuery->fetchAll();
-}
-
 $pageTitle = 'My Applications';
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -98,7 +79,7 @@ require_once __DIR__ . '/../includes/header.php';
             }
             ?>
 
-            <div class="application-card portal-application-result" id="enrollment-<?= $applicationId ?>" tabindex="-1">
+            <div class="application-card portal-application-result" id="enrollment-<?= $applicationId ?>" tabindex="-1" data-portal-dialog-fragment>
 
                 <h3>
                     Enrollment Application #<?= $applicationId ?>
@@ -111,6 +92,12 @@ require_once __DIR__ . '/../includes/header.php';
                         <?= e($enrollmentStatus) ?>
                     </span>
                 </div>
+
+                <?php
+                $enrollmentApplication = $application;
+                $enrollmentDocuments = $documentMap;
+                require __DIR__ . '/../includes/student_enrollment_next_step.php';
+                ?>
 
                 <?php if ($enrollmentStatus === 'Officially Enrolled'): ?>
                     <p class="application-decision-note">The registrar approved your enrollment and assigned your section.</p>
@@ -187,15 +174,11 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <?php endif; ?>
 
-                <?php if (in_array($application['application_status'], ['Incomplete Requirements', 'Rejected'], true) && !empty($application['remarks'])): ?>
+                <?php if ($application['application_status'] === 'Rejected' && !empty($application['remarks'])): ?>
                     <p><strong>Registrar’s remarks:</strong> <?= e($application['remarks']) ?></p>
                 <?php endif; ?>
 
                 <?php if (in_array($application['application_status'], ['Pending Review', 'Incomplete Requirements'], true)): ?>
-                    <?php if ($application['application_status'] === 'Incomplete Requirements'): ?>
-                        <p class="muted">Follow the registrar’s instructions, then update and resubmit your application.</p>
-                    <?php endif; ?>
-
                     <div class="application-actions">
 
                         <a href="<?= BASE_URL ?>/student/edit_enrollment.php?application_id=<?= $applicationId ?>"
@@ -235,7 +218,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php foreach ($scholarships as $scholarship): ?>
 
             <?php $scholarshipStatus = student_scholarship_status($scholarship); ?>
-            <div class="application-card scholarship-card portal-application-result" id="scholarship-<?= (int) $scholarship['scholarship_application_id'] ?>" tabindex="-1">
+            <div class="application-card scholarship-card portal-application-result" id="scholarship-<?= (int) $scholarship['scholarship_application_id'] ?>" tabindex="-1" data-portal-dialog-fragment>
 
                 <h3><?= e($scholarship['program_name']) ?></h3>
 
@@ -256,21 +239,18 @@ require_once __DIR__ . '/../includes/header.php';
 
                 </div>
 
+                <?php
+                $screeningApplication = $scholarship;
+                require __DIR__ . '/../includes/student_screening_next_step.php';
+                ?>
+
                 <?php if ($scholarshipStatus === 'Approved Scholar'): ?>
                     <p class="application-decision-note">The coordinator approved your application for this program. Any stipend is processed separately.</p>
                 <?php elseif ($scholarshipStatus === 'Removed from Program'): ?>
                     <p class="application-decision-note">Contact the scholarship coordinator for details about your program status.</p>
                 <?php endif; ?>
 
-                <?php if ($scholarship['application_status'] === 'For Screening' && !empty($scholarship['screening_date']) && !empty($scholarship['screening_time']) && !empty($scholarship['screening_venue'])): ?>
-                    <div class="detail-item">
-                        <strong>Screening Schedule</strong>
-                        <p><small>Date</small><?= e(date('F j, Y', strtotime($scholarship['screening_date']))) ?></p>
-                        <p><small>Time</small><?= e(date('g:i A', strtotime($scholarship['screening_time']))) ?></p>
-                        <p><small>Venue</small><?= e($scholarship['screening_venue']) ?></p>
-                        <p><small>Attendance</small><?= e($scholarship['screening_attendance'] ?? 'Pending') ?></p>
-                    </div>
-                <?php endif; ?>
+
 
 
             </div>

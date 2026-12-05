@@ -264,8 +264,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <div><dt>Class Placement</dt><dd>Grade <?= e((string) $currentEnrollment['grade_level']) ?> · <?= e($currentEnrollment['section_name']) ?></dd></div>
                 <?php endif; ?>
             </dl>
+            <?php
+            $enrollmentApplication = $currentEnrollment;
+            $enrollmentDocuments = $enrollmentStatus === 'Incomplete Requirements'
+                ? student_enrollment_document_map($pdo, (int) $currentEnrollment['application_id'])
+                : [];
+            require __DIR__ . '/../includes/student_enrollment_next_step.php';
+            ?>
             <div class="student-summary-next">
-                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php#enrollment-<?= (int) $currentEnrollment['application_id'] ?>">View Application Details</a>
+                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php#enrollment-<?= (int) $currentEnrollment['application_id'] ?>" data-portal-dialog="Enrollment Application Details">View Application Details</a>
             </div>
             <div class="student-summary-next">
                 <h3>Scholarship application (optional)</h3>
@@ -366,7 +373,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <div class="form-actions">
+        <div class="form-actions enrollment-submit-actions">
             <button type="submit" class="button button-primary">
                 Submit Enrollment Application
             </button>
@@ -395,4 +402,5 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 <?php require __DIR__ . '/../includes/enrollment_grade_selection.php'; ?>
+<?php $usePortalDialog = !empty($currentEnrollment); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -209,18 +209,16 @@ require_once __DIR__ . '/../includes/header.php';
                 <div><dt>Program</dt><dd><?= e($existingApplication['program_name']) ?></dd></div>
                 <div><dt>Status</dt><dd><span class="student-status <?= e(student_application_status_class($status)) ?>"><?= e($status) ?></span></dd></div>
             </dl>
-            <?php if ($status === 'For Screening' && $existingApplication['screening_date'] && $existingApplication['screening_time'] && $existingApplication['screening_venue']): ?>
-                <h3>Screening Schedule</h3>
-                <dl>
-                    <div><dt>Date</dt><dd><?= e(date('F j, Y', strtotime($existingApplication['screening_date']))) ?></dd></div>
-                    <div><dt>Time</dt><dd><?= e(date('g:i A', strtotime($existingApplication['screening_time']))) ?></dd></div>
-                    <div><dt>Venue</dt><dd><?= e($existingApplication['screening_venue']) ?></dd></div>
-                </dl>
-            <?php endif; ?>
+            <?php
+            $screeningApplication = $existingApplication;
+            require __DIR__ . '/../includes/student_screening_next_step.php';
+            ?>
             <div class="student-summary-next">
-                <h3>What happens next</h3>
-                <p><?= e($nextStep) ?></p>
-                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php#scholarship-<?= (int) $existingApplication['scholarship_application_id'] ?>">View Application Details</a>
+                <?php if ($status !== 'For Screening'): ?>
+                    <h3>What happens next</h3>
+                    <p><?= e($nextStep) ?></p>
+                <?php endif; ?>
+                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php#scholarship-<?= (int) $existingApplication['scholarship_application_id'] ?>" data-portal-dialog="Scholarship Application Details">View Application Details</a>
             </div>
         </section>
     <?php else: ?>
@@ -272,4 +270,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </section>
 
+<?php $usePortalDialog = !empty($existingApplication); ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

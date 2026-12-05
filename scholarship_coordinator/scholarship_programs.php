@@ -94,6 +94,7 @@ require_once __DIR__ . '/../includes/header.php';
         <h1>Scholarship Programs</h1>
         <a
             href="<?= BASE_URL ?>/scholarship_coordinator/add_scholarship_program.php"
+            data-portal-dialog="Add Scholarship Program"
             class="button button-primary portal-add-action"
         >
             <span class="portal-add-icon" aria-hidden="true">+</span> Add Program
@@ -115,7 +116,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <th scope="col">Program</th>
                     <th scope="col" class="portal-table-number">Current Scholars</th>
                     <th scope="col" class="portal-table-number">Applications</th>
-                    <th scope="col">Status</th>
+                    <th scope="col" class="scholarship-program-status-column">Status</th>
                     <th scope="col" class="portal-icon-action-column"><span class="portal-visually-hidden">Actions</span></th>
                 </tr>
             </thead>
@@ -123,7 +124,7 @@ require_once __DIR__ . '/../includes/header.php';
             <tbody>
                 <?php if ($programs): ?>
                     <?php foreach ($programs as $program): ?>
-                        <tr>
+                        <tr id="program-<?= (int) $program['program_id'] ?>">
                             <td>
                                 <strong><?= e($program['program_name']) ?></strong>
                                 <br>
@@ -136,7 +137,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                             <td class="portal-table-number"><?= (int) $program['application_count'] ?></td>
 
-                            <td>
+                            <td class="scholarship-program-status-column">
                                 <span class="scholarship-status-label <?= $program['status'] === 'Active'
                                     ? 'program-status-active'
                                     : 'program-status-inactive' ?>">
@@ -152,6 +153,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         <a
                                             class="button button-outline portal-record-action"
                                             href="<?= BASE_URL ?>/scholarship_coordinator/edit_scholarship_program.php?id=<?= (int) $program['program_id'] ?>"
+                                            data-portal-dialog="Edit Scholarship Program"
                                         >
                                             Edit
                                         </a>
@@ -199,4 +201,5 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </section>
 
+<?php $usePortalDialog = true; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

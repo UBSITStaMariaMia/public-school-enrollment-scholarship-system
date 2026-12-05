@@ -142,7 +142,7 @@ if ($sidebarRole === 'System Administrator') {
 }
 
 require_once __DIR__ . '/announcement_indicator.php';
-$unseenAnnouncements = portal_unseen_announcements($pdo, $sidebarUserId, $viewingPublishedAnnouncements ?? false);
+$unseenAnnouncements = portal_unseen_announcements($pdo, $sidebarUserId, $viewedAnnouncements ?? []);
 
 $sidebarRelatedPages = [
     'settings.php' => ['profile.php', 'change_password.php'],

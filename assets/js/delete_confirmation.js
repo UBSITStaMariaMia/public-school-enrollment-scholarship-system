@@ -16,7 +16,7 @@ if (portalDeleteDialog && typeof portalDeleteDialog.showModal === 'function') {
         pendingButton = event.submitter;
         document.getElementById('portalDeleteTitle').textContent = form.dataset.confirmTitle || 'Confirm removal';
         document.getElementById('portalDeleteMessage').textContent = form.dataset.confirmDelete;
-        document.getElementById('portalDeleteConfirm').textContent = form.dataset.confirmLabel || (pendingButton?.textContent.trim() === 'Remove' ? 'Remove' : 'Confirm Delete');
+        document.getElementById('portalDeleteConfirm').textContent = form.dataset.confirmLabel || pendingButton?.textContent.trim() || 'Delete';
         portalDeleteDialog.returnValue = '';
         portalDeleteDialog.showModal();
     });

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_dialog_response.php';
 require_role('System Administrator', 'Scholarship Coordinator');
 
 $pageTitle = 'Stipend Records';
@@ -12,6 +13,11 @@ $statusFilter = trim((string) ($_GET['status'] ?? ''));
 $search = trim((string) ($_GET['search'] ?? ''));
 $releaseToday = (new DateTimeImmutable('today', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
 $validStatuses = ['Pending Claim', 'Claimed', 'Unclaimed'];
+$stipendFilters = array_filter(['program' => $programFilter, 'status' => $statusFilter, 'search' => $search],
+    static fn ($value): bool => $value !== '' && $value !== null);
+$stipendListUrl = '?' . http_build_query($stipendFilters);
+$stipendAddUrl = '?' . http_build_query($stipendFilters + ['add' => 1]);
+$stipendField = static fn (string $name): string => is_string($_POST[$name] ?? null) ? $_POST[$name] : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
@@ -53,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'remarks' => $remarks !== '' ? $remarks : null,
             'recorded_by' => current_user()['user_id'],
         ]);
-        redirect('/scholarship_coordinator/stipend_records.php?saved=1');
+        portal_dialog_redirect('/scholarship_coordinator/stipend_records.php?' . http_build_query($stipendFilters + ['saved' => 1]), 'stipend-' . (int) $pdo->lastInsertId());
     } catch (PDOException $ex) {
         error_log('Stipend records: ' . $ex->getMessage());
         $error = 'Unable to save the stipend record. Please try again.';
@@ -117,18 +123,18 @@ require_once __DIR__ . '/../includes/header.php';
 
 <?php $showStipendForm = ($_GET['add'] ?? '') === '1' || ($_SERVER['REQUEST_METHOD'] === 'POST' && $error); ?>
 <?php if ($showStipendForm): ?>
-    <div class="portal-back-row"><a class="portal-back-link" href="?">Back to stipend records</a></div>
+    <div class="portal-back-row"><a class="portal-back-link" href="<?= e($stipendListUrl) ?>">Back to stipend records</a></div>
 <?php endif; ?>
-<div class="stipend-page">
+<div class="stipend-page"<?= $showStipendForm ? ' data-portal-dialog-fragment' : '' ?>>
     <div class="portal-page-actions scholarship-page-toolbar">
-        <h1><?= $showStipendForm ? 'New Stipend Record' : 'Stipend Records' ?></h1>
+        <h1 data-portal-dialog-page-only><?= $showStipendForm ? 'New Stipend Record' : 'Stipend Records' ?></h1>
         <?php if (!$showStipendForm): ?>
-        <a class="button button-primary portal-add-action" href="?add=1"><span class="portal-add-icon" aria-hidden="true">+</span> New Stipend Record</a>
+        <a class="button button-primary portal-add-action" href="<?= e($stipendAddUrl) ?>" data-portal-dialog="New Stipend Record"><span class="portal-add-icon" aria-hidden="true">+</span> New Stipend Record</a>
         <?php endif; ?>
     </div>
 
     <?php if ($success): ?><div class="stipend-alert success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($error): ?><div class="stipend-alert error"><?= e($error) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="stipend-alert error" role="alert" tabindex="-1" data-portal-dialog-errors><?= e($error) ?></div><?php endif; ?>
 
     <?php if (!$showStipendForm): ?>
     <section class="stipend-summary" aria-label="Stipend summary" data-live-region="Stipend totals">
@@ -140,7 +146,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php else: ?>
     <section class="stipend-panel">
-        <h2>Record a Stipend Release</h2>
+        <h2 data-portal-dialog-page-only>Record a Stipend Release</h2>
         <p class="stipend-note">Enter a stipend once the release information is provided by the Finance Officer. A release date may be left blank if it has not yet been scheduled.</p>
         <form method="post">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -150,17 +156,21 @@ require_once __DIR__ . '/../includes/header.php';
                     <select name="scholarship_application_id" required data-live-region="Approved stipend recipients">
                         <option value="">Select scholar</option>
                         <?php foreach ($approved as $scholar): ?>
-                            <option value="<?= (int) $scholar['scholarship_application_id'] ?>"><?= e($scholar['last_name'] . ', ' . $scholar['first_name'] . ' — ' . $scholar['program_name'] . ' (' . $scholar['school_year'] . ')') ?></option>
+                            <option value="<?= (int) $scholar['scholarship_application_id'] ?>" <?= $stipendField('scholarship_application_id') === (string) $scholar['scholarship_application_id'] ? 'selected' : '' ?>><?= e($scholar['last_name'] . ', ' . $scholar['first_name'] . ' — ' . $scholar['program_name'] . ' (' . $scholar['school_year'] . ')') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <label><span><span class="student-required" aria-hidden="true">*</span> Amount (₱)</span><input type="number" name="amount" min="0.01" step="0.01" required></label>
-                <label>Release Date<input type="date" name="release_date" min="<?= e($releaseToday) ?>"></label>
-                <label><span><span class="student-required" aria-hidden="true">*</span> Recipient Name</span><input type="text" name="recipient_name" maxlength="150" required></label>
+                <label><span><span class="student-required" aria-hidden="true">*</span> Amount (₱)</span><input type="number" name="amount" min="0.01" step="0.01" value="<?= e($stipendField('amount')) ?>" required></label>
+                <label>Release Date<input type="date" name="release_date" min="<?= e($releaseToday) ?>" value="<?= e($stipendField('release_date')) ?>"></label>
+                <label><span><span class="student-required" aria-hidden="true">*</span> Recipient Name</span><input type="text" name="recipient_name" maxlength="150" value="<?= e($stipendField('recipient_name')) ?>" required></label>
                 <label>Claiming Status
-                    <select name="claiming_status"><option>Pending Claim</option><option>Claimed</option><option>Unclaimed</option></select>
+                    <select name="claiming_status">
+                        <?php foreach ($validStatuses as $status): ?>
+                            <option <?= $stipendField('claiming_status') === $status ? 'selected' : '' ?>><?= e($status) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </label>
-                <label class="stipend-wide">Remarks<textarea name="remarks" rows="2" placeholder="Optional notes"></textarea></label>
+                <label class="stipend-wide">Remarks<textarea name="remarks" rows="2" placeholder="Optional notes"><?= e($stipendField('remarks')) ?></textarea></label>
                 <div class="stipend-actions"><button type="submit">Save Stipend Record</button></div>
             </div>
         </form>
@@ -205,7 +215,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <tbody>
                 <?php foreach ($records as $record): ?>
                     <?php $statusClass = $record['claiming_status'] === 'Claimed' ? 'claimed' : ($record['claiming_status'] === 'Unclaimed' ? 'unclaimed' : 'pending'); ?>
-                    <tr>
+                    <tr id="stipend-<?= (int) $record['stipend_id'] ?>">
                         <td><?= e($record['recipient_name']) ?></td>
                         <td><?= e($record['first_name'] . ' ' . $record['last_name']) ?><span class="stipend-muted"><?= e($record['lrn'] ?: 'No LRN recorded') ?></span></td>
                         <td><?= e($record['program_name']) ?></td>
@@ -224,4 +234,5 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 </div>
 
+<?php $usePortalDialog = !$showStipendForm; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

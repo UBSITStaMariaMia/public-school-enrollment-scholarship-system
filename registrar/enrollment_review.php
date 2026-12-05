@@ -1150,7 +1150,6 @@ require_once __DIR__ . '/../includes/header.php';
                 <strong>Application not found.</strong>
             <?php elseif ($search !== '' || $statusFilter !== '' || $schoolYearFilter !== '' || $gradeFilter !== '' || $documentFilter !== ''): ?>
                 <strong>No matching applications found.</strong>
-                <p>Try changing your search terms or filters.</p>
             <?php else: ?>
                 <strong>No enrollment applications have been submitted.</strong>
             <?php endif; ?>

@@ -38,7 +38,8 @@ $showStudentRecord = $selectedStudentId !== false;
 $isAttendanceHistory = $showStudentRecord && ($_GET['view'] ?? '') === 'attendance';
 $recordExport = $_GET['record_export'] ?? '';
 $attendancePage = filter_var($_GET['attendance_page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-$attendancePageSize = 30;
+$isAttendancePreview = $isAttendanceHistory && ($_GET['preview'] ?? '') === '1';
+$attendancePageSize = $isAttendancePreview ? 5 : 30;
 if ($showStudentRecord) {
     $pageTitle = $isAttendanceHistory ? 'Attendance History' : 'Student Record';
 }
@@ -478,7 +479,7 @@ if ($selectedStudentId && $activeSchoolYear) {
 
         if ($isAttendanceHistory || in_array($recordExport, ['print', 'download'], true)) {
             $attendancePages = max(1, (int) ceil((int) $attendanceSummary['total_records'] / $attendancePageSize));
-            $attendancePage = $isAttendanceHistory ? min($attendancePage, $attendancePages) : 1;
+            $attendancePage = $isAttendanceHistory && !$isAttendancePreview ? min($attendancePage, $attendancePages) : 1;
             $attendanceOffset = ($attendancePage - 1) * $attendancePageSize;
             $attendanceQuery = $pdo->prepare(
 
@@ -552,6 +553,12 @@ if ($selectedStudent) {
             $studentRecordQuery + ['view' => 'attendance', 'attendance_page' => $targetPage]
         );
     };
+
+    if ($isAttendancePreview) {
+        header('Cache-Control: private, no-store');
+        require __DIR__ . '/../includes/attendance_preview.php';
+        exit;
+    }
 
     if (in_array($recordExport, ['print', 'download'], true)) {
         $formalTitle = 'Student Record Summary';
@@ -1346,7 +1353,8 @@ require_once __DIR__ . '/../includes/header.php';
                 Total attendance entries: <strong><?= number_format((int) ($attendanceSummary['total_records'] ?? 0)) ?></strong>
 
             </p>
-            <a class="button button-outline" href="<?= e($attendanceUrl(1)) ?>">View attendance history</a>
+            <a class="button button-outline" href="<?= e($attendanceUrl(1)) ?>"
+               data-portal-dialog="Recent Attendance" data-portal-dialog-query="preview=1">View attendance history</a>
 
         </section>
 
@@ -1533,4 +1541,5 @@ require_once __DIR__ . '/../includes/header.php';
 
 <?php endif; ?>
 
+<?php $usePortalDialog = $selectedStudent && !$isAttendanceHistory; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
