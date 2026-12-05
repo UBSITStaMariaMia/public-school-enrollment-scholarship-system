@@ -4,7 +4,7 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('System Administrator');
 
-$listParameters = array_filter(array_intersect_key($_GET, array_flip(['search', 'search_by', 'grade'])), 'is_string');
+$listParameters = array_filter(array_intersect_key($_GET, array_flip(['search', 'search_by', 'grade', 'view'])), 'is_string');
 
 // Only accept POST requests.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -47,6 +47,7 @@ try {
             INNER JOIN roles r ON r.role_id = u.role_id
             WHERE s.student_id = :student_id
             AND r.role_name = 'Student'
+            AND s.archived_at IS NOT NULL
             LIMIT 1
             FOR UPDATE";
 

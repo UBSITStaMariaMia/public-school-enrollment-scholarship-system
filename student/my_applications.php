@@ -175,6 +175,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <p><strong>Registrar’s remarks:</strong> <?= e($application['remarks']) ?></p>
                 <?php endif; ?>
 
+                <?php if (in_array($enrollmentStatus, ['Officially Enrolled', 'Enrollment Confirmed'], true)): ?>
+                    <div class="application-actions">
+                        <a class="button button-outline portal-record-action"
+                           href="<?= BASE_URL ?>/student/enrollment_confirmation.php?application_id=<?= $applicationId ?>">View Enrollment Confirmation</a>
+                        <a class="button button-primary portal-record-action"
+                           href="<?= BASE_URL ?>/student/enrollment_confirmation.php?application_id=<?= $applicationId ?>&amp;download=1">Download Confirmation</a>
+                    </div>
+                <?php endif; ?>
+
                 <?php if (in_array($application['application_status'], ['Pending Review', 'Incomplete Requirements'], true)): ?>
                     <div class="application-actions">
 

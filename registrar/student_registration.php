@@ -89,6 +89,7 @@ $values = [
 ];
 
 $studentNumber = '';
+$temporaryPassword = '';
 
 // Philippine Statistics Authority PSGC: https://psa.gov.ph/classification/psgc
 $addressLocations = json_decode(
@@ -545,7 +546,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $studentNumber = issue_portal_account_number($pdo);
-            $passwordHash = password_hash($studentNumber, PASSWORD_DEFAULT);
+            $temporaryPassword = bin2hex(random_bytes(10));
+            $passwordHash = password_hash($temporaryPassword, PASSWORD_DEFAULT);
 
             // Insert user account.
             $userStatement = $pdo->prepare(
@@ -761,8 +763,10 @@ require_once __DIR__ . '/../includes/header.php';
             <dd><?= e($registeredStudentName) ?></dd>
             <dt>Username</dt>
             <dd><strong><?= e($generatedUsername) ?></strong></dd>
-            <dt>Student Number and Temporary Password</dt>
-            <dd><code><?= e($studentNumber) ?></code></dd>
+            <dt>Student Number</dt>
+            <dd><?= e($studentNumber) ?></dd>
+            <dt>Temporary Password</dt>
+            <dd><code><?= e($temporaryPassword) ?></code></dd>
         </dl>
         <p>Give these login details privately to the student. They must change their password at first login.</p>
         <p>After signing in, the student can open New Enrollment and select the grade level they want to enroll in.</p>

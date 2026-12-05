@@ -40,6 +40,8 @@ $sql = "SELECT
             GROUP BY sa.student_id
         ) scholarship ON scholarship.student_id = s.student_id WHERE 1 = 1";
 
+$archivedView = ($_GET['view'] ?? '') === 'archived';
+$sql .= $archivedView ? ' AND s.archived_at IS NOT NULL' : ' AND s.archived_at IS NULL';
 $params = [];
 
 if ($search !== '') {
@@ -78,3 +80,6 @@ $query = $pdo->prepare($sql);
 $query->execute($params);
 $students = $query->fetchAll(PDO::FETCH_ASSOC);
 $recordFilters = ['search' => $search, 'search_by' => $searchBy, 'grade' => $gradeFilter];
+if ($archivedView) {
+    $recordFilters['view'] = 'archived';
+}

@@ -1028,7 +1028,10 @@ require_once __DIR__ . '/../includes/header.php';
 <section class="form-card">
 
 
-    <h1>Student Records Management</h1>
+    <div class="portal-list-toolbar">
+        <h1>Student Records Management</h1>
+        <a class="button button-outline" href="<?= BASE_URL ?>/registrar/profile_corrections.php">Profile Correction Requests</a>
+    </div>
 
     <?php if ($activeSchoolYear): ?>
 

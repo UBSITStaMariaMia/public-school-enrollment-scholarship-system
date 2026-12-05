@@ -26,7 +26,7 @@
 <?php endif; ?>
 <script src="<?= BASE_URL ?>/assets/js/student_suggestions.js?v=2"
         data-suggestion-url="<?= BASE_URL ?>/includes/student_suggestions.php" defer></script>
-<script src="<?= BASE_URL ?>/assets/js/live_regions.js?v=2" defer></script>
+<script src="<?= BASE_URL ?>/assets/js/live_regions.js?v=3" defer></script>
 <script src="<?= BASE_URL ?>/assets/js/row_actions.js?v=4" defer></script>
 <script src="<?= BASE_URL ?>/assets/js/responsive_tables.js?v=3" defer></script>
 <script src="<?= BASE_URL ?>/assets/js/print_report.js" defer></script>

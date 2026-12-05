@@ -37,7 +37,20 @@ require_once __DIR__ . '/../includes/header.php';
 
 <section class="form-card">
 
-    <h1>Student Records</h1>
+    <div class="portal-list-toolbar">
+        <h1><?= $archivedView ? 'Archived Student Records' : 'Student Records' ?></h1>
+        <?php
+        $switchFilters = $recordFilters;
+        if ($archivedView) {
+            unset($switchFilters['view']);
+        } else {
+            $switchFilters['view'] = 'archived';
+        }
+        ?>
+        <a class="button button-outline" href="?<?= e(http_build_query($switchFilters)) ?>">
+            <?= $archivedView ? 'View Current Records' : 'View Archived Records' ?>
+        </a>
+    </div>
 
     <?php if (isset($_GET['deleted'])): ?>
         <p class="success-message">
@@ -68,6 +81,9 @@ require_once __DIR__ . '/../includes/header.php';
     </nav>
 
     <form method="get" class="table-search-form student-search-form">
+        <?php if ($archivedView): ?>
+            <input type="hidden" name="view" value="archived">
+        <?php endif; ?>
         <?php if ($gradeFilter !== ''): ?>
             <input type="hidden" name="grade" value="<?= e($gradeFilter) ?>">
         <?php endif; ?>
@@ -159,7 +175,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="table-search-actions">
                         <button type="submit" class="button button-primary">Apply filters</button>
-                        <a class="button button-outline" href="<?= BASE_URL ?>/admin/student_records.php">Clear filters</a>
+                        <a class="button button-outline" href="<?= BASE_URL ?>/admin/student_records.php<?= $archivedView ? '?view=archived' : '' ?>">Clear filters</a>
                     </div>
                 </div>
             </details>
@@ -173,7 +189,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="section-heading student-records-heading">
         <div>
-            <h2 id="records-heading">Registered Students</h2>
+            <h2 id="records-heading"><?= $archivedView ? 'Archived Students' : 'Registered Students' ?></h2>
             <p><?= count($students) ?> record(s) found</p>
         </div>
 
@@ -254,7 +270,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </td>
 
                             <td>
-                                <?= e($student['account_status']) ?>
+                                <?= e($archivedView ? 'Archived' : $student['account_status']) ?>
                             </td>
 
                             <td>

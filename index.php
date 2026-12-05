@@ -36,9 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         u.password_hash,
                         u.must_change_password,
                         u.account_status,
-                        r.role_name
+                        r.role_name,
+                        st.archived_at
                      FROM users u
                      INNER JOIN roles r ON r.role_id = u.role_id
+                     LEFT JOIN students st ON st.user_id = u.user_id
                      WHERE u.username = :username
                         OR u.email = :email
                      LIMIT 1'
@@ -54,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (
                     $account &&
                     $account['account_status'] === 'Active' &&
+                    $account['archived_at'] === null &&
                     password_verify($password, $account['password_hash'])
                 ) {
                     if (!$account['must_change_password'] && password_needs_rehash($account['password_hash'], PASSWORD_DEFAULT)) {

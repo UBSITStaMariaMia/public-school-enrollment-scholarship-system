@@ -15,8 +15,13 @@ $studentId = $canEdit
     : null;
 $recordFilters = array_filter(array_intersect_key($_GET, array_flip(['q', 'grade', 'section', 'page'])), 'is_string');
 $recordQuery = http_build_query(['student_id' => $studentId] + $recordFilters);
+$fromCorrection = $canEdit ? filter_var($_GET['from_correction'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
 $profilePath = $canEdit ? '/registrar/student_profile.php?' . $recordQuery : '/student/profile.php';
 $backPath = $canEdit ? '/registrar/student_records.php?' . $recordQuery : '/student/settings.php';
+if ($fromCorrection) {
+    $profilePath .= '&from_correction=' . $fromCorrection;
+    $backPath = '/registrar/profile_corrections.php?id=' . $fromCorrection;
+}
 $profileCriteria = $canEdit ? 's.student_id' : 's.user_id';
 $profileKey = $canEdit ? $studentId : (int) current_user()['user_id'];
 $errors = [];
@@ -84,6 +89,8 @@ function phone_digits_for_display($phone): string
 $values = [
     'email' => $student['email'] ?? '',
     'contact_number' => phone_digits_for_display($student['contact_number'] ?? ''),
+    'current_address' => $student['current_address'] ?? '',
+    'permanent_address' => $student['permanent_address'] ?? '',
 
     'mother_email' => $parents['mother_email'] ?? '',
     'mother_contact_number' => phone_digits_for_display($parents['mother_contact_number'] ?? ''),
@@ -124,12 +131,21 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $values[$field] = trim($_POST[$field] ?? '');
     }
 
+    foreach (['current_address', 'permanent_address'] as $field) {
+        $address = $_POST[$field] ?? $values[$field];
+        if (!is_string($address) || mb_strlen(trim($address)) > 500) {
+            $errors[] = 'Each address can contain up to 500 characters.';
+        } else {
+            $values[$field] = trim($address);
+        }
+    }
+
     /* CSRF validation */
     if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
         $errors[] = 'Your session expired. Please refresh the page and try again.';
     }
 
-    /* Validate all four Gmail addresses */
+    /* Validate student and family email addresses. */
     foreach ($emailFields as $field => $person) {
 
         $email = $values[$field];
@@ -148,12 +164,6 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = $person . ' email address is invalid.';
         } elseif (strlen($email) > 150) {
             $errors[] = $person . ' email address must not exceed 150 characters.';
-        } else {
-            $emailDomain = strtolower(substr(strrchr($email, '@'), 1));
-
-            if ($emailDomain !== 'gmail.com') {
-                $errors[] = $person . ' email must be a valid Gmail address ending in @gmail.com.';
-            }
         }
     }
 
@@ -210,7 +220,9 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
             /* Update student phone number */
             $updateStudent = $pdo->prepare(
                 'UPDATE students
-                 SET contact_number = :contact_number
+                 SET contact_number = :contact_number,
+                     current_address = :current_address,
+                     permanent_address = :permanent_address
                  WHERE student_id = :student_id'
             );
 
@@ -218,6 +230,8 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'contact_number' => $values['contact_number'] !== ''
                     ? '+63' . $values['contact_number']
                     : null,
+                'current_address' => $values['current_address'] !== '' ? $values['current_address'] : null,
+                'permanent_address' => $values['permanent_address'] !== '' ? $values['permanent_address'] : null,
                 'student_id' => $studentId
             ]);
 
@@ -301,6 +315,8 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $values = [
                 'email' => $student['email'] ?? '',
                 'contact_number' => phone_digits_for_display($student['contact_number'] ?? ''),
+                'current_address' => $student['current_address'] ?? '',
+                'permanent_address' => $student['permanent_address'] ?? '',
 
                 'mother_email' => $parents['mother_email'] ?? '',
                 'mother_contact_number' => phone_digits_for_display($parents['mother_contact_number'] ?? ''),
@@ -347,7 +363,7 @@ require_once __DIR__ . '/header.php';
 
 <div class="student-account-shell">
     <div class="portal-back-row">
-        <a class="portal-back-link" href="<?= BASE_URL . e($backPath) ?>"><?= $canEdit ? 'Back to Student Record' : 'Back to Settings' ?></a>
+        <a class="portal-back-link" href="<?= BASE_URL . e($backPath) ?>"><?= $fromCorrection ? 'Back to Correction Request' : ($canEdit ? 'Back to Student Record' : 'Back to Settings') ?></a>
     </div>
     <section class="form-card form-card-wide <?= $isEditing ? 'profile-editing' : ($canEdit ? '' : 'student-profile-readonly') ?>">
 
@@ -360,9 +376,14 @@ require_once __DIR__ . '/header.php';
 
         <p class="muted">
             <?= $canEdit
-                ? 'You can update the email addresses and phone numbers listed in this profile.'
-                : 'Contact the registrar to request corrections to your profile.' ?>
+                ? 'You can update addresses and contact information on this profile.'
+                : 'Send a request to the registrar to correct your profile.' ?>
         </p>
+        <?php if (!$canEdit): ?>
+            <div class="form-actions">
+                <a class="button button-outline" href="<?= BASE_URL ?>/student/profile_corrections.php">Profile Correction Requests</a>
+            </div>
+        <?php endif; ?>
 
         <?php if ($success): ?>
             <div class="alert alert-success">
@@ -411,8 +432,6 @@ require_once __DIR__ . '/header.php';
                     type="email"
                     name="email"
                     maxlength="150"
-                    pattern="^[^@\s]+@gmail\.com$"
-                    title="Enter a valid Gmail address ending in @gmail.com."
                     placeholder="example@gmail.com"
                     value="<?= e($values['email']) ?>"
                     <?= !$isEditing ? 'disabled' : 'required' ?>
@@ -441,6 +460,11 @@ require_once __DIR__ . '/header.php';
                     >
                 </div>
             </label>
+
+            <label for="profile-current-address">Current Address</label>
+            <textarea id="profile-current-address" name="current_address" rows="2" maxlength="500" <?= !$isEditing ? 'disabled' : '' ?>><?= e($values['current_address']) ?></textarea>
+            <label for="profile-permanent-address">Permanent Address</label>
+            <textarea id="profile-permanent-address" name="permanent_address" rows="2" maxlength="500" <?= !$isEditing ? 'disabled' : '' ?>><?= e($values['permanent_address']) ?></textarea>
 
             <!-- 3. Mother's Information -->
             <h2>3. Mother's Information</h2>
@@ -495,8 +519,6 @@ require_once __DIR__ . '/header.php';
                     type="email"
                     name="mother_email"
                     maxlength="150"
-                    pattern="^[^@\s]+@gmail\.com$"
-                    title="Enter a valid Gmail address ending in @gmail.com."
                     placeholder="example@gmail.com"
                     value="<?= e($values['mother_email']) ?>"
                     <?= !$isEditing ? 'disabled' : '' ?>
@@ -566,8 +588,6 @@ require_once __DIR__ . '/header.php';
                     type="email"
                     name="father_email"
                     maxlength="150"
-                    pattern="^[^@\s]+@gmail\.com$"
-                    title="Enter a valid Gmail address ending in @gmail.com."
                     placeholder="example@gmail.com"
                     value="<?= e($values['father_email']) ?>"
                     <?= !$isEditing ? 'disabled' : '' ?>
@@ -642,8 +662,6 @@ require_once __DIR__ . '/header.php';
                     type="email"
                     name="guardian_email"
                     maxlength="150"
-                    pattern="^[^@\s]+@gmail\.com$"
-                    title="Enter a valid Gmail address ending in @gmail.com."
                     placeholder="example@gmail.com"
                     value="<?= e($values['guardian_email']) ?>"
                     <?= !$isEditing ? 'disabled' : '' ?>

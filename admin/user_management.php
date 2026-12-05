@@ -117,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $pdo->beginTransaction();
                     $employeeId = issue_portal_account_number($pdo);
-                    $temporaryPassword = $roleName === 'Teacher' ? $employeeId : bin2hex(random_bytes(8));
+                    $temporaryPassword = bin2hex(random_bytes(10));
                     $insert = $pdo->prepare("INSERT INTO users
                         (role_id, username, email, account_number, password_hash, account_status, must_change_password)
                         VALUES (:role, :username, :email, :account_number, :password, 'Active', 1)");
@@ -806,7 +806,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             </div>
 
-            <p class="muted">The portal generates the username, employee ID, and temporary password. Teachers use their employee ID at first sign-in. All staff must change the temporary password.</p>
+            <p class="muted">The portal generates the username, employee ID, and temporary password. Staff must change the temporary password at first sign-in.</p>
             <div class="form-actions">
                 <button type="submit" class="button button-primary">
                     Create Staff Account

@@ -158,7 +158,7 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <?php
-$listParameters = array_filter(array_intersect_key($_GET, array_flip(['search', 'search_by', 'grade'])), 'is_string');
+$listParameters = array_filter(array_intersect_key($_GET, array_flip(['search', 'search_by', 'grade', 'view'])), 'is_string');
 $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . http_build_query($listParameters) : '');
 ?>
 <div class="portal-back-row">
@@ -178,8 +178,30 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
     </h2>
 
     <p>LRN: <?= e($student['lrn'] ?? '—') ?></p>
+    <?php
+    $archived = $student['archived_at'] !== null;
+    $recordStatus = $_GET['record_status'] ?? '';
+    ?>
+    <?php if ($recordStatus === 'error'): ?>
+        <p class="error-message" role="alert">Unable to update this student account.</p>
+    <?php elseif ($recordStatus === 'archived' || $recordStatus === 'restored'): ?>
+        <p class="success-message" role="status"><?= $recordStatus === 'archived' ? 'Student account archived.' : 'Student account restored.' ?></p>
+    <?php endif; ?>
+
+    <form method="post" action="<?= e(BASE_URL . '/admin/student_record_status.php?' . http_build_query($listParameters)) ?>">
+        <input type="hidden" name="student_id" value="<?= (int) $student['student_id'] ?>">
+        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+        <p class="muted"><?= $archived ? 'This account is archived. Restore it to remove the archive.' : 'Archiving pauses sign-in and keeps the student’s records.' ?></p>
+        <div class="form-actions">
+            <button type="submit" name="action" value="<?= $archived ? 'restore' : 'archive' ?>" class="button button-outline">
+                <?= $archived ? 'Restore Account' : 'Archive Account' ?>
+            </button>
+        </div>
+    </form>
+
+    <?php if ($archived): ?>
     <details class="student-record-delete">
-        <summary>Manage record removal</summary>
+        <summary>Permanent removal</summary>
         <form method="post" action="<?= e(BASE_URL . '/admin/delete_student.php?' . http_build_query($listParameters)) ?>"
               data-confirm-title="Permanently delete student record?"
               data-confirm-label="Delete student record"
@@ -191,6 +213,7 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
             </div>
         </form>
     </details>
+    <?php endif; ?>
 
 
 </section>
@@ -215,7 +238,7 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
 
         <tr>
             <th scope="row">Account Status</th>
-            <td><?= e($student['account_status']) ?></td>
+            <td><?= e($archived ? 'Archived' : $student['account_status']) ?></td>
         </tr>
 
         <tr>

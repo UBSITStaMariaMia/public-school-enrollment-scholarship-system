@@ -22,7 +22,7 @@ if (!empty($formalFilename)) {
     <?php endif; ?>
 </head>
 <body>
-<?php if (empty($formalFilename)): ?>
+<?php if (empty($formalFilename) && empty($formalHideActions)): ?>
     <nav class="report-actions" aria-label="Document actions">
         <a class="portal-back-link" href="<?= e($formalBackUrl) ?>"><?= e($formalBackLabel ?? 'Back') ?></a>
         <button type="button" onclick="window.print()">Print / Save as PDF</button>

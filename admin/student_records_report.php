@@ -14,7 +14,7 @@ $download = isset($_GET['download']);
 $print = isset($_GET['print']);
 
 $generatedDate = date('F d, Y h:i A');
-$reportTitle = 'Student Records';
+$reportTitle = $archivedView ? 'Archived Student Records' : 'Student Records';
 
 if ($download) {
     header('Content-Type: application/msword; charset=utf-8');
@@ -118,7 +118,7 @@ if ($download) {
                         <td><?= e($student['grade_level'] ?? 'Not assigned') ?></td>
                         <td><?= e($student['section_name'] ?? 'Not assigned') ?></td>
                         <td><?= e($student['username']) ?></td>
-                        <td><?= e($student['account_status']) ?></td>
+                        <td><?= e($archivedView ? 'Archived' : $student['account_status']) ?></td>
                         <td><?= e($student['scholarship_info'] ?? 'None') ?></td>
                     </tr>
                 <?php endforeach; ?>

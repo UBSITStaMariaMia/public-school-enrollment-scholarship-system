@@ -23,6 +23,10 @@
                 headers: { 'X-Portal-Refresh': '1' },
                 signal: AbortSignal.timeout(10000)
             });
+            if (response.status === 401 && response.headers.get('X-Portal-Signed-Out') === '1') {
+                location.reload();
+                return;
+            }
             if (!response.ok) return;
 
             const refreshedPage = new DOMParser().parseFromString(await response.text(), 'text/html');
