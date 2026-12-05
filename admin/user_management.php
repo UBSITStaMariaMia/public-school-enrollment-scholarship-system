@@ -4,6 +4,9 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('System Administrator');
 
+require_once __DIR__ . '/../includes/teacher_section_assignments.php';
+$subjectOptions = teacher_subject_options($pdo);
+
 $pageTitle = 'User Management';
 
 // Roles available when creating or updating staff accounts.
@@ -56,6 +59,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         $action = $_POST['action'] ?? '';
+        $primarySubjectId = null;
+        if (in_array($action, ['create', 'update'], true) && ($_POST['role_name'] ?? '') === 'Teacher'
+            && ($_POST['primary_subject_id'] ?? '') !== '') {
+            $primarySubjectId = filter_var($_POST['primary_subject_id'], FILTER_VALIDATE_INT);
+            if (!$primarySubjectId || !isset($subjectOptions[$primarySubjectId])) {
+                $errors[] = 'Select a valid primary subject.';
+            }
+        }
 
         // CREATE STAFF ACCOUNT
         if ($action === 'create') {
@@ -114,16 +125,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'email' => $email,
                         'password' => password_hash($employeeId, PASSWORD_DEFAULT),
                     ]);
+                    $newUserId = (int) $pdo->lastInsertId();
                     $profile = $pdo->prepare("INSERT INTO staff_profiles
                         (user_id, employee_id, first_name, middle_name, last_name)
                         VALUES (:user, :employee, :first, :middle, :last)");
                     $profile->execute([
-                        'user' => $pdo->lastInsertId(),
+                        'user' => $newUserId,
                         'employee' => $employeeId,
                         'first' => $firstName,
                         'middle' => $middleName !== '' ? $middleName : null,
                         'last' => $lastName,
                     ]);
+                    if ($primarySubjectId !== null) {
+                        save_teacher_primary_subject($pdo, $newUserId, $primarySubjectId);
+                    }
                     $pdo->commit();
 
                     $receipt = bin2hex(random_bytes(16));
@@ -227,6 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $errors[] = 'The selected role does not exist.';
                         } else {
 
+                            $pdo->beginTransaction();
                             if ($password !== '') {
 
                                 $passwordHash = password_hash(
@@ -273,6 +289,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 ]);
                             }
 
+                            save_teacher_primary_subject($pdo, (int) $targetUserId, $primarySubjectId);
+                            $pdo->commit();
                             $_SESSION['user_management_message'] =
                                 'Staff account updated successfully.';
 
@@ -283,6 +301,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                 } catch (PDOException $exception) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
 
                     if ($exception->getCode() === '23000') {
                         $errors[] = 'That username or email address is already registered.';
@@ -466,9 +487,11 @@ if (isset($_GET['edit'])) {
                 u.username,
                 u.email,
                 u.account_status,
-                r.role_name
+                r.role_name,
+                primary_subject.subject_id AS primary_subject_id
              FROM users u
              INNER JOIN roles r ON r.role_id = u.role_id
+             LEFT JOIN teacher_primary_subjects primary_subject ON primary_subject.teacher_user_id = u.user_id
              WHERE u.user_id = :user_id
              AND r.role_name IN (
                 "School Registrar",
@@ -498,13 +521,20 @@ if ($editAccount && $errors && ($_POST['action'] ?? '') === 'update') {
     }
 }
 
+$primarySubjectSelection = $_SERVER['REQUEST_METHOD'] === 'POST'
+    ? (int) filter_var($_POST['primary_subject_id'] ?? null, FILTER_VALIDATE_INT)
+    : (int) ($editAccount['primary_subject_id'] ?? 0);
+$subjectFieldRole = $editAccount['role_name'] ?? ($_POST['role_name'] ?? '');
 $showAccountForm = $editAccount || $showCreateForm;
 $staffAccounts = [];
 
 if (!$showAccountForm && !$createdAccount) {
-    $staffSql = "SELECT u.user_id, u.username, u.email, u.account_status, u.created_at, r.role_name
+    $staffSql = "SELECT u.user_id, u.username, u.email, u.account_status, u.created_at, r.role_name,
+            sub.subject_name AS primary_subject
         FROM users u
         INNER JOIN roles r ON r.role_id = u.role_id
+        LEFT JOIN teacher_primary_subjects primary_subject ON primary_subject.teacher_user_id = u.user_id
+        LEFT JOIN subjects sub ON sub.subject_id = primary_subject.subject_id
         WHERE r.role_name IN ('School Registrar', 'Teacher', 'Scholarship Coordinator')";
     $staffParams = [];
 
@@ -628,6 +658,18 @@ require_once __DIR__ . '/../includes/header.php';
                     </select>
                 </label>
 
+                <label data-teacher-subject-field <?= $subjectFieldRole === 'Teacher' ? '' : 'hidden' ?>>
+                    Primary Subject (optional)
+                    <select name="primary_subject_id">
+                        <option value="">No primary subject</option>
+                        <?php foreach ($subjectOptions as $subjectId => $subjectName): ?>
+                            <option value="<?= (int) $subjectId ?>" <?= $primarySubjectSelection === (int) $subjectId ? 'selected' : '' ?>>
+                                <?= e($subjectName) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+
                 <label>
                     Account Status
                     <select name="account_status" required>
@@ -733,6 +775,18 @@ require_once __DIR__ . '/../includes/header.php';
                     </select>
                 </label>
 
+                <label data-teacher-subject-field <?= $subjectFieldRole === 'Teacher' ? '' : 'hidden' ?>>
+                    Primary Subject (optional)
+                    <select name="primary_subject_id">
+                        <option value="">No primary subject</option>
+                        <?php foreach ($subjectOptions as $subjectId => $subjectName): ?>
+                            <option value="<?= (int) $subjectId ?>" <?= $primarySubjectSelection === (int) $subjectId ? 'selected' : '' ?>>
+                                <?= e($subjectName) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+
             </div>
 
             <p class="muted">The portal generates a username from the last name and first initial, such as benny_p, and creates an employee ID. The employee ID is the temporary password and must be changed at first sign-in.</p>
@@ -797,7 +851,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <th scope="col">Role</th>
                             <th scope="col">Status</th>
                             <th scope="col">Created At</th>
-                            <th scope="col">Actions</th>
+                            <th scope="col" class="portal-icon-action-column"><span class="portal-visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
 
@@ -810,7 +864,12 @@ require_once __DIR__ . '/../includes/header.php';
 
                                 <td><?= e($staff['email']) ?></td>
 
-                                <td><?= e($staff['role_name']) ?></td>
+                                <td>
+                                    <?= e($staff['role_name']) ?>
+                                    <?php if ($staff['role_name'] === 'Teacher' && $staff['primary_subject']): ?>
+                                        <div class="muted"><?= e($staff['primary_subject']) ?></div>
+                                    <?php endif; ?>
+                                </td>
 
                                 <td>
                                     <span class="announcement-status<?= $staff['account_status'] === 'Active' ? ' status-published' : '' ?>">
@@ -820,77 +879,78 @@ require_once __DIR__ . '/../includes/header.php';
 
                                 <td><?= e($staff['created_at']) ?></td>
 
-                                <td>
-                                    <div class="admin-account-actions">
-
-                                        <a
-                                            href="<?= e($listUrl . ($listQuery ? '&' : '?') . 'edit=' . (int) $staff['user_id']) ?>"
-                                            class="button button-outline portal-record-action"
-                                        >
-                                            Edit
-                                        </a>
-
-                                        <form method="POST" action="">
-                                            <input
-                                                type="hidden"
-                                                name="csrf_token"
-                                                value="<?= e(csrf_token()) ?>"
-                                            >
-
-                                            <input
-                                                type="hidden"
-                                                name="action"
-                                                value="toggle_status"
-                                            >
-
-                                            <input
-                                                type="hidden"
-                                                name="user_id"
-                                                value="<?= (int) $staff['user_id'] ?>"
-                                            >
-
-                                            <button
-                                                type="submit"
+                                <td class="portal-icon-action-column">
+                                    <details class="portal-row-actions">
+                                        <?php $rowActionLabel = 'More actions for ' . $staff['username']; ?>
+                                        <?php require __DIR__ . '/../includes/row_action_trigger.php'; ?>
+                                        <div class="portal-row-action-panel">
+                                            <a
+                                                href="<?= e($listUrl . ($listQuery ? '&' : '?') . 'edit=' . (int) $staff['user_id']) ?>"
                                                 class="button button-outline portal-record-action"
                                             >
-                                                <?= $staff['account_status'] === 'Active'
-                                                    ? 'Deactivate'
-                                                    : 'Activate' ?>
-                                            </button>
-                                        </form>
+                                                Edit
+                                            </a>
+                                            <form method="POST" action="">
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="<?= e(csrf_token()) ?>"
+                                                >
 
-                                        <form
-                                            method="POST"
-                                            action=""
-                                            data-confirm-delete="Are you sure you want to permanently delete this staff account? Its staff profile and related teacher assignments may also be removed."
-                                        >
-                                            <input
-                                                type="hidden"
-                                                name="csrf_token"
-                                                value="<?= e(csrf_token()) ?>"
+                                                <input
+                                                    type="hidden"
+                                                    name="action"
+                                                    value="toggle_status"
+                                                >
+
+                                                <input
+                                                    type="hidden"
+                                                    name="user_id"
+                                                    value="<?= (int) $staff['user_id'] ?>"
+                                                >
+
+                                                <button
+                                                    type="submit"
+                                                    class="button button-outline portal-record-action"
+                                                >
+                                                    <?= $staff['account_status'] === 'Active'
+                                                        ? 'Deactivate'
+                                                        : 'Activate' ?>
+                                                </button>
+                                            </form>
+
+                                            <form
+                                                method="POST"
+                                                action=""
+                                                data-confirm-delete="Are you sure you want to permanently delete this staff account? Its staff profile and related teacher assignments may also be removed."
                                             >
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="<?= e(csrf_token()) ?>"
+                                                >
 
-                                            <input
-                                                type="hidden"
-                                                name="action"
-                                                value="delete"
-                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="action"
+                                                    value="delete"
+                                                >
 
-                                            <input
-                                                type="hidden"
-                                                name="user_id"
-                                                value="<?= (int) $staff['user_id'] ?>"
-                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="user_id"
+                                                    value="<?= (int) $staff['user_id'] ?>"
+                                                >
 
-                                            <button
-                                                type="submit"
-                                                class="button portal-record-action button-danger-outline"
-                                            >
-                                                Delete
-                                            </button>
-                                        </form>
-
-                                    </div>
+                                                <button
+                                                    type="submit"
+                                                    class="button button-outline portal-record-action"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </details>
                                 </td>
                             </tr>
 
@@ -905,5 +965,18 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 </section>
 
+<?php endif; ?>
+<?php if ($showAccountForm): ?>
+    <script>
+        document.querySelectorAll('[data-teacher-subject-field]').forEach(field => {
+            const role = field.closest('form').elements.role_name;
+            const syncSubject = () => {
+                field.hidden = role.value !== 'Teacher';
+                field.querySelector('select').disabled = field.hidden;
+            };
+            role.addEventListener('change', syncSubject);
+            syncSubject();
+        });
+    </script>
 <?php endif; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -218,8 +218,8 @@ require_once __DIR__ . '/../includes/header.php';
             <thead>
                 <tr>
                     <th>Grade Level</th>
-                    <th>Enrolled Students</th>
-                    <th>Not Yet Assigned to a Section</th>
+                    <th class="portal-table-number">Enrolled Students</th>
+                    <th class="portal-table-number">Not Yet Assigned to a Section</th>
                 </tr>
             </thead>
 
@@ -232,11 +232,11 @@ require_once __DIR__ . '/../includes/header.php';
                             Grade <?php echo e($row['grade_level']); ?>
                         </td>
 
-                        <td>
+                        <td class="portal-table-number">
                             <?php echo $row['enrolled']; ?>
                         </td>
 
-                        <td>
+                        <td class="portal-table-number">
                             <?php echo $row['no_section']; ?>
                         </td>
                     </tr>
@@ -245,8 +245,8 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <tr>
                     <td><strong>Total</strong></td>
-                    <td><strong><?php echo $totalEnrolled; ?></strong></td>
-                    <td><strong><?php echo $totalNoSection; ?></strong></td>
+                    <td class="portal-table-number"><strong><?php echo $totalEnrolled; ?></strong></td>
+                    <td class="portal-table-number"><strong><?php echo $totalNoSection; ?></strong></td>
                 </tr>
 
             </tbody>
@@ -263,7 +263,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <tr>
                     <th>Grade Level</th>
                     <th>Section</th>
-                    <th>Enrolled Students</th>
+                    <th class="portal-table-number">Enrolled Students</th>
                 </tr>
             </thead>
 
@@ -280,7 +280,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php echo e($row['section_name']); ?>
                         </td>
 
-                        <td>
+                        <td class="portal-table-number">
                             <?php echo $row['enrolled']; ?>
                         </td>
                     </tr>
@@ -299,7 +299,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <tr>
                         <td colspan="2"><strong>Total</strong></td>
-                        <td>
+                        <td class="portal-table-number">
                             <strong><?php echo $totalSectionStudents; ?></strong>
                         </td>
                     </tr>
@@ -323,7 +323,7 @@ require_once __DIR__ . '/../includes/header.php';
             <thead>
                 <tr>
                     <th>Grade Level</th>
-                    <th>Students</th>
+                    <th class="portal-table-number">Students</th>
                 </tr>
             </thead>
 
@@ -336,7 +336,7 @@ require_once __DIR__ . '/../includes/header.php';
                             Grade <?php echo e($row['grade_level']); ?>
                         </td>
 
-                        <td>
+                        <td class="portal-table-number">
                             <?php echo $row['current']; ?>
                         </td>
                     </tr>
@@ -345,7 +345,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <tr>
                     <td><strong>Total</strong></td>
-                    <td><strong><?php echo $totalCurrent; ?></strong></td>
+                    <td class="portal-table-number"><strong><?php echo $totalCurrent; ?></strong></td>
                 </tr>
 
             </tbody>

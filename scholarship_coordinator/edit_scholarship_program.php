@@ -145,8 +145,9 @@ require_once __DIR__ . '/../includes/header.php';
         </label>
 
         <label>
-            Description
-            <textarea name="description" rows="4"><?= e($values['description']) ?></textarea>
+            Program Details
+            <textarea name="description" rows="4" aria-describedby="program-details-help"><?= e($values['description']) ?></textarea>
+            <small id="program-details-help">Include published eligibility, required documents, and screening steps for this program.</small>
         </label>
 
         <label>

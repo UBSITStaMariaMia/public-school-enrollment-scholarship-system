@@ -147,24 +147,8 @@ $existingApplication = null;
 $programs = [];
 
 if ($activeSchoolYear) {
-    $existingApplicationQuery = $pdo->prepare(
-        'SELECT
-            sa.scholarship_application_id,
-            sa.application_status,
-            sp.program_name
-         FROM scholarship_applications sa
-         INNER JOIN special_programs sp
-            ON sp.program_id = sa.program_id
-         WHERE sa.student_id = :student_id
-           AND sa.school_year_id = :school_year_id
-         ORDER BY sa.application_date DESC, sa.scholarship_application_id DESC
-         LIMIT 1'
-    );
-    $existingApplicationQuery->execute([
-        'student_id' => $studentId,
-        'school_year_id' => $activeSchoolYear['school_year_id']
-    ]);
-    $existingApplication = $existingApplicationQuery->fetch() ?: null;
+    require_once __DIR__ . '/../includes/student_application_status.php';
+    $existingApplication = student_scholarship_applications($pdo, $studentId, true)[0] ?? null;
 
     $programQuery = $pdo->prepare(
         "SELECT
@@ -213,24 +197,33 @@ require_once __DIR__ . '/../includes/header.php';
     <div data-live-region="Scholarship application and available programs">
     <?php if ($existingApplication): ?>
         <?php
-        $status = $existingApplication['application_status'];
-        $statusStyle = match ($status) {
-            'Approved' => 'status-approved',
-            'Rejected' => 'status-rejected',
-            default => 'status-pending'
+        $status = student_scholarship_status($existingApplication);
+        $nextStep = match ($status) {
+            'For Screening' => 'Follow the screening schedule and any instructions from the scholarship coordinator.',
+            'Approved Scholar' => 'The coordinator approved your application for this program. Any stipend is processed separately.',
+            'Removed from Program', 'Rejected' => 'Contact the scholarship coordinator for details about your application.',
+            default => 'The coordinator will review your application and post the next step in My Applications.',
         };
         ?>
         <section class="student-application-summary" aria-labelledby="scholarship-submitted">
-            <h2 id="scholarship-submitted">Application Submitted</h2>
+            <h2 id="scholarship-submitted"><?= $status === 'Approved Scholar' ? 'Scholarship Approved' : 'Application Status' ?></h2>
             <dl>
                 <div><dt>School Year</dt><dd><?= e($activeSchoolYear['school_year']) ?></dd></div>
                 <div><dt>Program</dt><dd><?= e($existingApplication['program_name']) ?></dd></div>
-                <div><dt>Status</dt><dd><span class="student-status <?= e($statusStyle) ?>"><?= e($status) ?></span></dd></div>
+                <div><dt>Status</dt><dd><span class="student-status <?= e(student_application_status_class($status)) ?>"><?= e($status) ?></span></dd></div>
             </dl>
+            <?php if ($status === 'For Screening' && $existingApplication['screening_date'] && $existingApplication['screening_time'] && $existingApplication['screening_venue']): ?>
+                <h3>Screening Schedule</h3>
+                <dl>
+                    <div><dt>Date</dt><dd><?= e(date('F j, Y', strtotime($existingApplication['screening_date']))) ?></dd></div>
+                    <div><dt>Time</dt><dd><?= e(date('g:i A', strtotime($existingApplication['screening_time']))) ?></dd></div>
+                    <div><dt>Venue</dt><dd><?= e($existingApplication['screening_venue']) ?></dd></div>
+                </dl>
+            <?php endif; ?>
             <div class="student-summary-next">
                 <h3>What happens next</h3>
-                <p>Check My Applications for updates and any screening schedule.</p>
-                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php">View My Applications</a>
+                <p><?= e($nextStep) ?></p>
+                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php#scholarship-<?= (int) $existingApplication['scholarship_application_id'] ?>">View Application Details</a>
             </div>
         </section>
     <?php else: ?>
@@ -255,13 +248,16 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
             <form method="post">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                <h2>Choose a Scholarship Program</h2>
+                <h2>Choose a Program</h2>
+                <p>Check the program’s eligibility, application requirements, and screening schedule before applying. Submit your school enrollment separately.</p>
                 <div class="scholarship-program-list">
                     <?php foreach ($programs as $program): ?>
                         <label class="scholarship-program-option">
                             <input type="radio" name="program_id" value="<?= (int) $program['program_id'] ?>" required>
                             <h3><?= e($program['program_name']) ?></h3>
-                            <p><?= e($program['description'] ?: 'No program description is available.') ?></p>
+                            <?php if (!empty($program['description'])): ?>
+                                <p><?= nl2br(e($program['description'])) ?></p>
+                            <?php endif; ?>
                             <span class="program-availability">
                                 <?php if ($program['available_slots'] === null): ?>Applications are open.
                                 <?php else: ?>Scholar slot limit: <?= (int) $program['available_slots'] ?><?php endif; ?>

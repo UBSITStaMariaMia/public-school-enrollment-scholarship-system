@@ -6,6 +6,10 @@ require_once __DIR__ . '/../includes/teacher_roster.php';
 $pageTitle = 'My Assigned Sections';
 $rosterSql = teacher_roster_membership_sql();
 $query = $pdo->prepare("SELECT s.section_id, s.section_name, g.grade_level, y.school_year,
+        (SELECT GROUP_CONCAT(sub.subject_name ORDER BY sub.subject_name SEPARATOR ', ')
+         FROM teacher_assignment_subjects assigned
+         JOIN subjects sub ON sub.subject_id = assigned.subject_id
+         WHERE assigned.assignment_id = a.assignment_id) AS assigned_subjects,
         (SELECT COUNT(*) FROM ($rosterSql) roster
          WHERE roster.section_id = s.section_id AND roster.school_year_id = y.school_year_id) AS student_count
     FROM teacher_section_assignments a
@@ -32,7 +36,8 @@ require __DIR__ . '/../includes/header.php';
                         <th scope="col">Section</th>
                         <th scope="col">Grade</th>
                         <th scope="col">School Year</th>
-                        <th scope="col">Students</th>
+                        <th scope="col">Subjects taught</th>
+                        <th scope="col" class="portal-table-number">Students</th>
                         <th scope="col">Actions</th>
                     </tr>
                 </thead>
@@ -42,7 +47,8 @@ require __DIR__ . '/../includes/header.php';
                             <th scope="row"><?= e($section['section_name']) ?></th>
                             <td><?= e((string) $section['grade_level']) ?></td>
                             <td><?= e($section['school_year']) ?></td>
-                            <td><?= (int) $section['student_count'] ?></td>
+                            <td><?= e($section['assigned_subjects'] ?: 'General section assignment') ?></td>
+                            <td class="portal-table-number"><?= (int) $section['student_count'] ?></td>
                             <td><a class="button button-outline" data-teacher-roster
                                    href="<?= BASE_URL ?>/teacher/class_roster.php?section=<?= (int) $section['section_id'] ?>">View roster</a></td>
                         </tr>

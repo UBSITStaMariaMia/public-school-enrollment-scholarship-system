@@ -13,17 +13,7 @@ $isAdmin = true;
 
 $error = '';
 
-$gradingPeriods = [
-
-    'First Quarter',
-
-    'Second Quarter',
-
-    'Third Quarter',
-
-    'Fourth Quarter'
-
-];
+require_once __DIR__ . '/../includes/grading_periods.php';
 
 $activeSchoolYear = $pdo->query(
 
@@ -36,6 +26,7 @@ $activeSchoolYear = $pdo->query(
      LIMIT 1"
 
 )->fetch();
+$gradingPeriods = school_grading_periods($activeSchoolYear['school_year'] ?? '');
 
 $selectedStudentId = filter_var(
     $_GET['student_id'] ?? null,
@@ -408,13 +399,18 @@ if ($selectedStudentId && $activeSchoolYear) {
 
                 'subject_name' => $subject['subject_name'],
 
-                'quarters' => []
+                'periods' => []
 
             ];
 
         }
 
         foreach ($gradeRecords as $record) {
+
+            $period = (string) $record['grading_period'];
+            if ($period !== '' && !in_array($period, $gradingPeriods, true)) {
+                $gradingPeriods[] = $period;
+            }
 
             $subjectKey = (int) $record['subject_id'];
 
@@ -426,15 +422,15 @@ if ($selectedStudentId && $activeSchoolYear) {
 
                     'subject_name' => $record['subject_name'],
 
-                    'quarters' => []
+                    'periods' => []
 
                 ];
 
             }
 
-            if (!isset($gradeMatrix[$subjectKey]['quarters'][$record['grading_period']])) {
+            if (!isset($gradeMatrix[$subjectKey]['periods'][$record['grading_period']])) {
 
-                $gradeMatrix[$subjectKey]['quarters'][$record['grading_period']] = $record['grade'];
+                $gradeMatrix[$subjectKey]['periods'][$record['grading_period']] = $record['grade'];
 
             }
 
@@ -903,14 +899,6 @@ require_once __DIR__ . '/../includes/header.php';
 
     }
 
-    .records-grade-table th:not(:first-child),
-
-    .records-grade-table .records-grade-cell {
-
-        text-align: center;
-
-    }
-
     .records-grade-table th {
 
         white-space: nowrap;
@@ -1128,13 +1116,15 @@ require_once __DIR__ . '/../includes/header.php';
         </form>
 
         <div id="student-results" data-live-region="Student results">
-            <h2>Student results</h2>
+            <h2><?= $sectionFilter !== '' ? e($sectionsById[$sectionFilter]['section_name'] . ' Student Roster') : 'Student results' ?></h2>
             <p class="muted">
                 <?php if ($filteredCount): ?>
                     Showing <?= number_format($offset + 1) ?>–<?= number_format(min($offset + $perPage, $filteredCount)) ?>
                     of <?= number_format($filteredCount) ?> students
                 <?php else: ?>
-                    No students match these filters. Try a different grade, section, or search term.
+                    <?= $sectionFilter !== '' && $search === ''
+                        ? 'No students are assigned to this section.'
+                        : 'No students match these filters. Try a different grade, section, or search term.' ?>
                 <?php endif; ?>
             </p>
             <?php if ($students): ?>
@@ -1391,13 +1381,11 @@ require_once __DIR__ . '/../includes/header.php';
 
                             <th>Subject</th>
 
-                            <th>First Quarter</th>
+                            <?php foreach ($gradingPeriods as $period): ?>
 
-                            <th>Second Quarter</th>
+                                <th scope="col" class="portal-table-number"><?= e($period) ?></th>
 
-                            <th>Third Quarter</th>
-
-                            <th>Fourth Quarter</th>
+                            <?php endforeach; ?>
 
                         </tr>
 
@@ -1419,11 +1407,11 @@ require_once __DIR__ . '/../includes/header.php';
 
                                 <?php foreach ($gradingPeriods as $period): ?>
 
-                                    <td class="records-grade-cell">
+                                    <td class="records-grade-cell portal-table-number">
 
-                                        <?php if (isset($subject['quarters'][$period])): ?>
+                                        <?php if (isset($subject['periods'][$period])): ?>
 
-                                            <?= e((string) $subject['quarters'][$period]) ?>
+                                            <?= e((string) $subject['periods'][$period]) ?>
 
                                         <?php else: ?>
 

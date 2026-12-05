@@ -587,7 +587,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <th>Category</th>
                             <th>Publication Date</th>
                             <th>Status</th>
-                            <th>Actions</th>
+                            <th scope="col" class="portal-icon-action-column"><span class="portal-visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
 
@@ -622,49 +622,51 @@ require_once __DIR__ . '/../includes/header.php';
                                     </span>
                                 </td>
 
-                                <td>
-                                    <div class="announcement-actions">
+                                <td class="portal-icon-action-column">
+                                    <details class="portal-row-actions">
+                                        <?php $rowActionLabel = 'More actions for announcement ' . $announcement['title']; ?>
+                                        <?php require __DIR__ . '/../includes/row_action_trigger.php'; ?>
+                                        <div class="portal-row-action-panel">
+                                            <a
+                                                href="<?= e($announcementListUrl . '&edit=' . (int) $announcement['announcement_id']) ?>"
+                                                class="button button-outline portal-record-action"
+                                            >
+                                                Edit
+                                            </a>
 
-                                        <a
-                                            href="<?= e($announcementListUrl . '&edit=' . (int) $announcement['announcement_id']) ?>"
-                                            class="button button-outline portal-record-action"
-                                        >
-                                            Edit
-                                        </a>
-
-                                        <form
-                                            method="post"
-                                            data-confirm-delete="Delete &quot;<?= e($announcement['title']) ?>&quot;? This action cannot be undone."
-                                        >
-
-                                            <input
-                                                type="hidden"
-                                                name="csrf_token"
-                                                value="<?= e(csrf_token()) ?>"
+                                            <form
+                                                method="post"
+                                                data-confirm-delete="Delete &quot;<?= e($announcement['title']) ?>&quot;? This action cannot be undone."
                                             >
 
-                                            <input
-                                                type="hidden"
-                                                name="action"
-                                                value="delete"
-                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="csrf_token"
+                                                    value="<?= e(csrf_token()) ?>"
+                                                >
 
-                                            <input
-                                                type="hidden"
-                                                name="announcement_id"
-                                                value="<?= (int) $announcement['announcement_id'] ?>"
-                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="action"
+                                                    value="delete"
+                                                >
 
-                                            <button
-                                                type="submit"
-                                                class="button portal-record-action button-danger-outline"
-                                            >
-                                                Delete
-                                            </button>
+                                                <input
+                                                    type="hidden"
+                                                    name="announcement_id"
+                                                    value="<?= (int) $announcement['announcement_id'] ?>"
+                                                >
 
-                                        </form>
+                                                <button
+                                                    type="submit"
+                                                    class="button button-outline portal-record-action"
+                                                >
+                                                    Delete
+                                                </button>
 
-                                    </div>
+                                            </form>
+                                        </div>
+                                    </details>
                                 </td>
 
                             </tr>

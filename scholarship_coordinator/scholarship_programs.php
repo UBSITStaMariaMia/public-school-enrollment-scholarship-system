@@ -83,7 +83,15 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <section class="form-card form-card-wide scholarship-program-card">
-    <h1>Scholarship Programs</h1>
+    <div class="portal-list-toolbar">
+        <h1>Scholarship Programs</h1>
+        <a
+            href="<?= BASE_URL ?>/scholarship_coordinator/add_scholarship_program.php"
+            class="button button-primary portal-add-action"
+        >
+            <span class="portal-add-icon" aria-hidden="true">+</span> Add Program
+        </a>
+    </div>
 
     <?php if ($success): ?>
         <p class="success-message"><?= e($success) ?></p>
@@ -93,26 +101,15 @@ require_once __DIR__ . '/../includes/header.php';
         <p class="error-message"><?= e($error) ?></p>
     <?php endif; ?>
 
-    <div class="portal-list-toolbar">
-        <h2>Existing Programs</h2>
-        <a
-            href="<?= BASE_URL ?>/scholarship_coordinator/add_scholarship_program.php"
-            class="button button-primary portal-add-action"
-        >
-            <span class="portal-add-icon" aria-hidden="true">+</span> Add Program
-        </a>
-    </div>
-
-
     <div class="table-responsive scholarship-program-table-wrap" data-live-region="Scholarship programs">
         <table class="scholarship-program-table">
             <thead>
                 <tr>
                     <th scope="col">Program</th>
-                    <th scope="col">Slots</th>
-                    <th scope="col">Applications</th>
+                    <th scope="col" class="portal-table-number">Slots</th>
+                    <th scope="col" class="portal-table-number">Applications</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Actions</th>
+                    <th scope="col" class="portal-icon-action-column"><span class="portal-visually-hidden">Actions</span></th>
                 </tr>
             </thead>
 
@@ -126,13 +123,13 @@ require_once __DIR__ . '/../includes/header.php';
                                 <?= e($program['description'] ?? '') ?>
                             </td>
 
-                            <td>
+                            <td class="portal-table-number">
                                 <?= $program['available_slots'] === null
                                     ? 'Unlimited'
                                     : (int) $program['available_slots'] ?>
                             </td>
 
-                            <td><?= (int) $program['application_count'] ?></td>
+                            <td class="portal-table-number"><?= (int) $program['application_count'] ?></td>
 
                             <td>
                                 <span class="scholarship-status-label <?= $program['status'] === 'Active'
@@ -142,44 +139,48 @@ require_once __DIR__ . '/../includes/header.php';
                                 </span>
                             </td>
 
-                            <td>
-                                <div class="scholarship-program-actions">
-                                    <a
-                                        class="button button-outline portal-record-action"
-                                        href="<?= BASE_URL ?>/scholarship_coordinator/edit_scholarship_program.php?id=<?= (int) $program['program_id'] ?>"
-                                    >
-                                        Edit
-                                    </a>
+                            <td class="portal-icon-action-column">
+                                <details class="portal-row-actions">
+                                    <?php $rowActionLabel = 'More actions for program ' . $program['program_name']; ?>
+                                    <?php require __DIR__ . '/../includes/row_action_trigger.php'; ?>
+                                    <div class="portal-row-action-panel">
+                                        <a
+                                            class="button button-outline portal-record-action"
+                                            href="<?= BASE_URL ?>/scholarship_coordinator/edit_scholarship_program.php?id=<?= (int) $program['program_id'] ?>"
+                                        >
+                                            Edit
+                                        </a>
 
-                                    <form method="post" class="scholarship-toggle-form"
-                                        <?php if ($program['status'] === 'Active' && (int) $program['current_scholar_count'] > 0): ?>
-                                            data-confirm-delete="<?= e('This program has ' . $program['current_scholar_count'] . ' approved scholarship applications for the active school year. Deactivating it closes the program to new applications. Existing records will remain available.') ?>"
-                                            data-confirm-title="Deactivate scholarship program?"
-                                            data-confirm-label="Deactivate"
-                                        <?php endif; ?>
-                                    >
-                                        <input
-                                            type="hidden"
-                                            name="csrf_token"
-                                            value="<?= e(csrf_token()) ?>"
+                                        <form method="post" class="scholarship-toggle-form"
+                                            <?php if ($program['status'] === 'Active' && (int) $program['current_scholar_count'] > 0): ?>
+                                                data-confirm-delete="<?= e('This program has ' . $program['current_scholar_count'] . ' approved scholarship applications for the active school year. Deactivating it closes the program to new applications. Existing records will remain available.') ?>"
+                                                data-confirm-title="Deactivate scholarship program?"
+                                                data-confirm-label="Deactivate"
+                                            <?php endif; ?>
                                         >
-                                        <input type="hidden" name="action" value="toggle">
-                                        <input
-                                            type="hidden"
-                                            name="program_id"
-                                            value="<?= (int) $program['program_id'] ?>"
-                                        >
+                                            <input
+                                                type="hidden"
+                                                name="csrf_token"
+                                                value="<?= e(csrf_token()) ?>"
+                                            >
+                                            <input type="hidden" name="action" value="toggle">
+                                            <input
+                                                type="hidden"
+                                                name="program_id"
+                                                value="<?= (int) $program['program_id'] ?>"
+                                            >
 
-                                        <button
-                                            type="submit"
-                                            class="button button-secondary scholarship-toggle-button"
-                                        >
-                                            <?= $program['status'] === 'Active'
-                                                ? 'Deactivate'
-                                                : 'Activate' ?>
-                                        </button>
-                                    </form>
-                                </div>
+                                            <button
+                                                type="submit"
+                                                class="button button-outline portal-record-action"
+                                            >
+                                                <?= $program['status'] === 'Active'
+                                                    ? 'Deactivate'
+                                                    : 'Activate' ?>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </details>
                             </td>
                         </tr>
                     <?php endforeach; ?>

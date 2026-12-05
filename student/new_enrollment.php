@@ -6,7 +6,7 @@ require_role('Student');
 
 $userId = (int) current_user()['user_id'];
 $errors = [];
-$success = '';
+require_once __DIR__ . '/../includes/student_application_status.php';
 
 /* Get student information */
 $studentQuery = $pdo->prepare(
@@ -52,11 +52,9 @@ require_once __DIR__ . '/../includes/continuing_enrollment_grade.php';
 $continuingGradeId = continuing_enrollment_grade($pdo, $studentId, $schoolYear['school_year'], $gradeLevels);
 
 /* Required documents */
-$requiredDocuments = [
-    'PSA Birth Certificate',
-    'Old School Card (before moving up)',
-    'Good Moral Certificate'
-];
+require_once __DIR__ . '/../includes/enrollment_documents.php';
+$documentOptions = enrollment_document_options();
+$requiredDocuments = array_keys($documentOptions);
 
 /* Form values */
 $allowedTypes = require __DIR__ . '/../includes/enrollment_types.php';
@@ -133,11 +131,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'You already have an enrollment application for this school year. Please check My Applications.';
     }
 
+    if ($values['enrollment_type'] === 'Continuing Student') {
+        $values['available_documents'] = [];
+    }
+
+    $applicableDocuments = enrollment_document_options_for($values['enrollment_type']);
     /* Validate selected supporting document checkboxes */
     foreach ($values['available_documents'] as $selectedIndex) {
         if (
             !ctype_digit($selectedIndex) ||
-            !array_key_exists((int) $selectedIndex, $requiredDocuments)
+            !isset($applicableDocuments[$requiredDocuments[(int) $selectedIndex] ?? ''])
         ) {
             $errors['document-checklist'] = 'An invalid supporting document was selected.';
         }
@@ -211,8 +214,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->commit();
 
-            $success = 'Your enrollment application has been submitted successfully.';
-
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -224,6 +225,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+$currentEnrollment = student_enrollment_applications($pdo, $studentId, true)[0] ?? null;
 
 $fieldError = static fn (string $field): string => isset($errors[$field])
     ? '<span class="enrollment-field-error" id="' . e($field) . '-error">' . e($errors[$field]) . '</span>'
@@ -249,21 +252,23 @@ require_once __DIR__ . '/../includes/header.php';
 
     <h1>New Enrollment</h1>
 
-    <?php if ($success): ?>
-        <section class="student-application-summary" aria-labelledby="enrollment-submitted">
-            <h2 id="enrollment-submitted">Application Submitted</h2>
+    <?php if ($currentEnrollment): ?>
+        <?php $enrollmentStatus = student_enrollment_status($currentEnrollment); ?>
+        <section class="student-application-summary" aria-labelledby="enrollment-submitted" data-live-region="Enrollment status">
+            <h2 id="enrollment-submitted"><?= $enrollmentStatus === 'Officially Enrolled' ? 'Enrollment Confirmed' : 'Application Status' ?></h2>
             <dl>
-                <div><dt>Application Number</dt><dd>#<?= (int) $applicationId ?></dd></div>
-                <div><dt>Status</dt><dd><span class="student-status status-pending">Pending Review</span></dd></div>
+                <div><dt>Application Number</dt><dd>#<?= (int) $currentEnrollment['application_id'] ?></dd></div>
+                <div><dt>School Year</dt><dd><?= e($currentEnrollment['school_year']) ?></dd></div>
+                <div><dt>Status</dt><dd><span class="student-status <?= e(student_application_status_class($enrollmentStatus)) ?>"><?= e($enrollmentStatus) ?></span></dd></div>
+                <?php if ($enrollmentStatus === 'Officially Enrolled'): ?>
+                    <div><dt>Class Placement</dt><dd>Grade <?= e((string) $currentEnrollment['grade_level']) ?> · <?= e($currentEnrollment['section_name']) ?></dd></div>
+                <?php endif; ?>
             </dl>
             <div class="student-summary-next">
-                <h3>What happens next</h3>
-                <p>The registrar will review your requested grade and supporting documents. Check My Applications for your status and confirmed section.</p>
-                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php">View My Applications</a>
+                <a class="button button-primary" href="<?= BASE_URL ?>/student/my_applications.php#enrollment-<?= (int) $currentEnrollment['application_id'] ?>">View Application Details</a>
             </div>
             <div class="student-summary-next">
                 <h3>Scholarship application (optional)</h3>
-                <p>You can apply now while your enrollment is pending review.</p>
                 <a class="button button-secondary" href="<?= BASE_URL ?>/student/scholarship_application.php">Continue to Scholarship Application</a>
             </div>
         </section>
@@ -286,13 +291,11 @@ require_once __DIR__ . '/../includes/header.php';
         </section>
     <?php endif; ?>
 
-    <?php if (!$success): ?>
+    <?php if (!$currentEnrollment): ?>
     <form method="post" class="form-grid enrollment-form">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
 
-        <h2>Enrollment Information</h2>
-
-        <p class="muted">School year <?= e($schoolYear['school_year']) ?>. Tick the documents you already have. You can submit even if some are missing.</p>
+        <p class="muted">School year <?= e($schoolYear['school_year']) ?></p>
         <p class="muted"><span class="student-required" aria-hidden="true">*</span> Required fields</p>
 
         <label>
@@ -339,24 +342,28 @@ require_once __DIR__ . '/../includes/header.php';
             </dl>
         </details>
 
-        <h2>Supporting Documents</h2>
+        <p class="portal-enrollment-note" data-enrollment-confirmation hidden>Confirm your intent to continue at this school. For minors, a parent or legal guardian must submit the official confirmation slip through the registrar’s authorized channel.</p>
+        <div class="portal-enrollment-documents" data-enrollment-documents>
+            <h2>Supporting Documents</h2>
+            <p class="muted" data-enrollment-document-guidance>Mark the documents you have. The registrar will verify them.</p>
 
-        <?= $fieldError('document-checklist') ?>
-        <div class="document-checklist" role="group" aria-label="Supporting documents you have">
-            <?php foreach ($requiredDocuments as $index => $document): ?>
-                <?php $isSelected = in_array((string) $index, $values['available_documents'], true); ?>
+            <?= $fieldError('document-checklist') ?>
+            <div class="document-checklist" role="group" aria-label="Supporting documents you have">
+                <?php foreach ($requiredDocuments as $index => $document): ?>
+                    <?php $isSelected = in_array((string) $index, $values['available_documents'], true); ?>
 
-                <div class="document-checklist-item">
-                    <label class="document-checkbox">
-                        <input type="checkbox"
-                            <?= $index === array_key_first($requiredDocuments) ? 'id="document-checklist" ' . $errorAttributes('document-checklist') : '' ?>
-                            name="available_documents[]"
-                            value="<?= $index ?>"
-                            <?= $isSelected ? 'checked' : '' ?>>
-                        <span><?= e($document) ?></span>
-                    </label>
-                </div>
-            <?php endforeach; ?>
+                    <div class="document-checklist-item" <?= $index === 0 ? 'data-enrollment-identity' : '' ?>>
+                        <label class="document-checkbox">
+                            <input type="checkbox"
+                                <?= $index === array_key_first($requiredDocuments) ? 'id="document-checklist" ' . $errorAttributes('document-checklist') : '' ?>
+                                name="available_documents[]"
+                                value="<?= $index ?>"
+                                <?= $isSelected ? 'checked' : '' ?>>
+                            <span><?= e($documentOptions[$document]) ?></span>
+                        </label>
+                    </div>
+                <?php endforeach; ?>
+            </div>
         </div>
 
         <div class="form-actions">

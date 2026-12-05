@@ -5,7 +5,7 @@ require_role('Student');
 
 // Retrieve the student's information.
 $studentQuery = $pdo->prepare(
-    'SELECT first_name, middle_name, last_name
+    'SELECT student_id, first_name, middle_name, last_name
      FROM students
      WHERE user_id = :user_id
      LIMIT 1'

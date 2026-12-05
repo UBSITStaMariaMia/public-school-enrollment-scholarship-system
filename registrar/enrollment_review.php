@@ -27,11 +27,7 @@ $allowedStatuses = [
 
 $documentStatuses = ['For Verification', 'Accepted', 'Rejected'];
 
-$requiredDocuments = [
-    'PSA Birth Certificate',
-    'Old School Card (before moving up)',
-    'Good Moral Certificate'
-];
+require_once __DIR__ . '/../includes/enrollment_documents.php';
 
 $perPage = 10;
 
@@ -96,6 +92,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Enter valid review information.');
         }
         $remarks = trim($remarks);
+        if (in_array($status, ['Incomplete Requirements', 'Rejected'], true) && $remarks === '') {
+            throw new RuntimeException('Enter a reason or next step for the student in the review remarks.');
+        }
         $section = ($_POST['assigned_section_id'] ?? '') !== ''
             ? filter_var($_POST['assigned_section_id'], FILTER_VALIDATE_INT)
             : null;
@@ -169,7 +168,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             foreach ($documentChanges as $documentId => $change) {
                 $document = $applicationDocuments[$documentId] ?? null;
-                if (!$document || !in_array($document['document_type'], $requiredDocuments, true) || !is_array($change)) {
+                if (!$document || !is_array($change)) {
                     throw new RuntimeException('A document does not belong to this application.');
                 }
 
@@ -314,26 +313,16 @@ $gradeLevels = $pdo->query(
 )->fetchAll();
 
 if ($documentFilter === 'Not Available') {
-    $where[] = "(
-        SELECT COUNT(DISTINCT ed_filter.document_type)
-        FROM enrollment_documents ed_filter
-        WHERE ed_filter.application_id = ea.application_id
-          AND ed_filter.document_type IN (
-              'PSA Birth Certificate',
-              'Old School Card (before moving up)',
-              'Good Moral Certificate'
-          )
-    ) < 3";
+    $where[] = "ea.enrollment_type IN ('Incoming Grade 7', 'Transferee', 'Returning')
+        AND NOT EXISTS (
+            SELECT 1 FROM enrollment_documents ed_filter
+            WHERE ed_filter.application_id = ea.application_id
+              AND ed_filter.document_type = 'Old School Card (before moving up)'
+        )";
 } elseif ($documentFilter !== '') {
     $where[] = "EXISTS (
-        SELECT 1
-        FROM enrollment_documents ed_filter
+        SELECT 1 FROM enrollment_documents ed_filter
         WHERE ed_filter.application_id = ea.application_id
-          AND ed_filter.document_type IN (
-              'PSA Birth Certificate',
-              'Old School Card (before moving up)',
-              'Good Moral Certificate'
-          )
           AND (
               ed_filter.verification_status = :verification_filter
               OR (
@@ -491,12 +480,7 @@ if ($applicationIds) {
             verification_status,
             remarks
          FROM enrollment_documents
-         WHERE application_id IN ($placeholders)
-           AND document_type IN (
-               'PSA Birth Certificate',
-               'Old School Card (before moving up)',
-               'Good Moral Certificate'
-           )"
+         WHERE application_id IN ($placeholders)"
     );
     $documentsQuery->execute($applicationIds);
 
@@ -789,18 +773,20 @@ require_once __DIR__ . '/../includes/header.php';
         <h2 class="review-applicant-name"><?= e($formatApplicantName($reviewedApplication)) ?></h2>
         <p>Application #<?= (int) $reviewId ?></p>
         <p><strong>Application status:</strong> <?= e($reviewedApplication['application_status']) ?></p>
+        <?php if ($checklist = enrollment_review_documents($reviewedApplication['enrollment_type'], $reviewedDocuments)): ?>
         <h2>Document verification summary</h2>
         <ul>
-            <?php foreach ($requiredDocuments as $documentName): ?>
+            <?php foreach ($checklist as $documentName => $documentLabel): ?>
                 <?php
                 $documentStatus = $reviewedDocuments[$documentName]['verification_status'] ?? 'Not Available';
                 if (in_array($documentStatus, ['For Verification', 'Submitted', 'Not Submitted'], true)) {
                     $documentStatus = 'Awaiting Submission';
                 }
                 ?>
-                <li><?= e($documentName) ?> · <?= e($documentStatus) ?></li>
+                <li><?= e($documentLabel) ?> · <?= e($documentStatus) ?></li>
             <?php endforeach; ?>
         </ul>
+        <?php endif; ?>
         <?php if ($reviewedApplication['remarks']): ?>
             <p><strong>Review remarks:</strong> <?= e($reviewedApplication['remarks']) ?></p>
         <?php endif; ?>
@@ -879,7 +865,11 @@ require_once __DIR__ . '/../includes/header.php';
                                 <option value="">All document statuses</option>
                                 <?php foreach (array_merge($documentStatuses, ['Not Available']) as $documentOption): ?>
                                     <option value="<?= e($documentOption) ?>" <?= $documentFilter === $documentOption ? 'selected' : '' ?>>
-                                        <?= e($documentOption === 'For Verification' ? 'Awaiting Submission' : $documentOption) ?>
+                                        <?= e(match ($documentOption) {
+                                            'For Verification' => 'Awaiting Submission',
+                                            'Not Available' => 'School record not marked available',
+                                            default => $documentOption,
+                                        }) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -971,15 +961,17 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php
                             $documentCounts = ['Accepted' => 0, 'Awaiting submission' => 0, 'Rejected' => 0];
                             $applicationDocuments = $documentsByApplication[(int) $application['application_id']] ?? [];
-                            foreach ($requiredDocuments as $documentName) {
+                            $checklist = enrollment_review_documents($application['enrollment_type'], $applicationDocuments);
+                            foreach ($checklist as $documentName => $documentLabel) {
                                 $verificationStatus = $applicationDocuments[$documentName]['verification_status'] ?? '';
                                 $displayStatus = in_array($verificationStatus, ['Accepted', 'Rejected'], true)
                                     ? $verificationStatus : 'Awaiting submission';
                                 $documentCounts[$displayStatus]++;
                             }
                             ?>
+                            <?php if ($checklist): ?>
                             <span>
-                                <?= $documentCounts['Accepted'] ?> of <?= count($requiredDocuments) ?> documents accepted
+                                <?= $documentCounts['Accepted'] ?> of <?= count($checklist) ?> documents accepted
                                 <?php if ($documentCounts['Awaiting submission']): ?>
                                     · <?= $documentCounts['Awaiting submission'] ?> awaiting submission
                                 <?php endif; ?>
@@ -987,6 +979,9 @@ require_once __DIR__ . '/../includes/header.php';
                                     · <?= $documentCounts['Rejected'] ?> rejected
                                 <?php endif; ?>
                             </span>
+                            <?php elseif ($application['enrollment_type'] === 'Continuing Student'): ?>
+                                <span>Continuing enrollment confirmation</span>
+                            <?php endif; ?>
                         <?php endif; ?>
                     </div>
                     <span class="registrar-result-status"><?= e($application['application_status']) ?></span>
@@ -1027,15 +1022,22 @@ require_once __DIR__ . '/../includes/header.php';
                             value="<?= (int) $application['application_id'] ?>"
                         >
 
+                        <?php
+                        $savedDocuments = $documentsByApplication[(int) $application['application_id']] ?? [];
+                        $checklist = enrollment_review_documents($application['enrollment_type'], $savedDocuments);
+                        if ($checklist):
+                        ?>
                         <fieldset class="enrollment-review-documents">
-                            <legend>1. Verify documents</legend>
+                            <legend>Verify documents</legend>
+                            <?php if (in_array($application['enrollment_type'], ['Incoming Grade 7', 'Transferee'], true) && !isset($savedDocuments['PSA Birth Certificate'])): ?>
+                                <p class="muted">Check the learner’s record before asking for proof of identity again.</p>
+                            <?php endif; ?>
                             <?php
-                            $savedDocuments = $documentsByApplication[(int) $application['application_id']] ?? [];
-                            foreach ($requiredDocuments as $requiredName):
+                            foreach ($checklist as $requiredName => $documentLabel):
                                 $document = $savedDocuments[$requiredName] ?? null;
                             ?>
                                 <div class="enrollment-review-document">
-                                    <strong><?= e($requiredName) ?></strong>
+                                    <strong><?= e($documentLabel) ?></strong>
                                     <?php if ($document): ?>
                                         <?php
                                         $documentId = (int) $document['document_id'];
@@ -1066,8 +1068,13 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php endforeach; ?>
                         </fieldset>
 
+                        <?php endif; ?>
+
                         <fieldset class="enrollment-review-decision">
-                            <legend>2. Review application</legend>
+                            <legend><?= $application['enrollment_type'] === 'Continuing Student' ? 'Review continuing enrollment confirmation' : 'Review application' ?></legend>
+                            <?php if ($application['enrollment_type'] === 'Transferee' && ($savedDocuments['Old School Card (before moving up)']['verification_status'] ?? null) !== 'Accepted'): ?>
+                                <p class="muted">Coordinate with the sending school to verify the learner’s record. DepEd provides for temporary enrollment when transfer requirements are pending.</p>
+                            <?php endif; ?>
                             <div class="review-fields">
 
                             <label>
@@ -1109,7 +1116,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </label>
 
                             <label class="remarks-field">
-                                Review remarks
+                                Review remarks (visible to the student for incomplete or rejected applications)
                                 <textarea name="remarks" rows="2"><?= e($application['remarks'] ?? '') ?></textarea>
                             </label>
 
@@ -1163,6 +1170,13 @@ require_once __DIR__ . '/../includes/header.php';
     if (reviewForm) {
         const reviewValues = () => JSON.stringify(Array.from(new FormData(reviewForm)));
         const originalReviewValues = reviewValues();
+        const applicationStatus = reviewForm.elements.application_status;
+        const remarks = reviewForm.elements.remarks;
+        const updateRemarksRequirement = () => {
+            remarks.required = ['Incomplete Requirements', 'Rejected'].includes(applicationStatus.value);
+        };
+        applicationStatus.addEventListener('change', updateRemarksRequirement);
+        updateRemarksRequirement();
         const warnAboutUnsavedReview = function (event) {
             event.preventDefault();
             event.returnValue = '';

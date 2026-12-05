@@ -49,7 +49,7 @@ iframe {
 }
 
 /* Wide tables scroll within their own region. */
-:is(.table-container, .table-responsive, .table-scroll, .records-table-wrapper,
+:is(.table-container, .table-responsive, .table-scroll, .records-table-wrapper, .staff-table-container,
     .announcement-table-wrapper, .masterlist-table-wrap, .renewal-table-wrap, .stipend-table-wrap) {
     min-width: 0;
     max-width: 100%;

@@ -45,55 +45,31 @@ $subjectStmt->execute([
 ]);
 $subjects = $subjectStmt->fetchAll();
 
-// Get the student's grades in a quarterly summary.
+// Show each saved grade with its original period.
+require_once __DIR__ . '/../includes/grading_periods.php';
 $gradeStmt = $pdo->prepare("
-    SELECT
-        s.subject_id,
-        s.subject_code,
-        s.subject_name,
-        sy.school_year,
-
-        MAX(CASE
-            WHEN ar.grading_period = 'First Quarter'
-            THEN ar.grade
-        END) AS first_quarter,
-
-        MAX(CASE
-            WHEN ar.grading_period = 'Second Quarter'
-            THEN ar.grade
-        END) AS second_quarter,
-
-        MAX(CASE
-            WHEN ar.grading_period = 'Third Quarter'
-            THEN ar.grade
-        END) AS third_quarter,
-
-        MAX(CASE
-            WHEN ar.grading_period = 'Fourth Quarter'
-            THEN ar.grade
-        END) AS fourth_quarter
-
+    SELECT s.subject_code, s.subject_name, sy.school_year, ar.grading_period, ar.grade
     FROM academic_records ar
-    INNER JOIN subjects s
-        ON ar.subject_id = s.subject_id
-    INNER JOIN school_years sy
-        ON ar.school_year_id = sy.school_year_id
-
+    INNER JOIN subjects s ON ar.subject_id = s.subject_id
+    INNER JOIN school_years sy ON ar.school_year_id = sy.school_year_id
     WHERE ar.student_id = :student_id
-
-    GROUP BY
-        s.subject_id,
-        s.subject_code,
-        s.subject_name,
-        sy.school_year_id,
-        sy.school_year
-
-    ORDER BY sy.school_year DESC, s.subject_name ASC
+    ORDER BY sy.school_year DESC, s.subject_name ASC, ar.record_id DESC
 ");
 $gradeStmt->execute([
     'student_id' => $studentId
 ]);
-$grades = $gradeStmt->fetchAll();
+$gradesByYear = [];
+foreach ($gradeStmt->fetchAll() as $record) {
+    $year = $record['school_year'];
+    $key = $record['subject_code'];
+    $period = (string) $record['grading_period'];
+    $gradesByYear[$year][$key] ??= [
+        'subject_code' => $key,
+        'subject_name' => $record['subject_name'],
+        'periods' => [],
+    ];
+    $gradesByYear[$year][$key]['periods'][$period] ??= $record['grade'];
+}
 
 // Get the student's attendance records.
 $attendanceStmt = $pdo->prepare("
@@ -196,42 +172,42 @@ require_once __DIR__ . '/../includes/header.php';
     <section class="records-card" data-live-region="My grades">
         <h2>My Grades</h2>
 
-        <?php if ($grades): ?>
-            <div class="records-table-wrapper">
-                <table class="records-table grades-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Subject</th>
-                            <th scope="col">School Year</th>
-                            <th scope="col">1st Quarter</th>
-                            <th scope="col">2nd Quarter</th>
-                            <th scope="col">3rd Quarter</th>
-                            <th scope="col">4th Quarter</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        <?php foreach ($grades as $grade): ?>
+        <?php if ($gradesByYear): ?>
+            <?php foreach ($gradesByYear as $year => $grades): ?>
+                <?php
+                $periods = school_grading_periods($year);
+                foreach ($grades as $grade) {
+                    foreach (array_keys($grade['periods']) as $period) {
+                        if ($period !== '' && !in_array($period, $periods, true)) {
+                            $periods[] = $period;
+                        }
+                    }
+                }
+                ?>
+                <div class="records-table-wrapper">
+                    <table class="records-table grades-table">
+                        <caption>School Year <?= e($year) ?></caption>
+                        <thead>
                             <tr>
-                                <td>
-                                    <strong><?= e($grade['subject_code']) ?></strong><br>
-                                    <?= e($grade['subject_name']) ?>
-                                </td>
-
-                                <td><?= e($grade['school_year']) ?></td>
-
-                                <td><?= e(display_grade($grade['first_quarter'])) ?></td>
-
-                                <td><?= e(display_grade($grade['second_quarter'])) ?></td>
-
-                                <td><?= e(display_grade($grade['third_quarter'])) ?></td>
-
-                                <td><?= e(display_grade($grade['fourth_quarter'])) ?></td>
+                                <th scope="col">Subject</th>
+                                <?php foreach ($periods as $period): ?>
+                                    <th scope="col" class="portal-table-number"><?= e($period) ?></th>
+                                <?php endforeach; ?>
                             </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($grades as $grade): ?>
+                                <tr>
+                                    <th scope="row"><?= e($grade['subject_name']) ?></th>
+                                    <?php foreach ($periods as $period): ?>
+                                        <td class="portal-table-number"><?= e(display_grade($grade['periods'][$period] ?? null)) ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endforeach; ?>
         <?php else: ?>
             <div class="empty-records">
                 <strong>No Grades Available</strong>

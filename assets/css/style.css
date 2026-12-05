@@ -291,6 +291,17 @@ a:hover {
     margin: 0;
 }
 
+.teacher-assignment-form {
+    display: grid;
+    gap: 14px;
+}
+
+.teacher-assignment-form .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .form-grid.two-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -2614,6 +2625,10 @@ body.sidebar-open {
     font-size: .92rem;
 }
 
+.user-form-grid [data-teacher-subject-field][hidden] {
+    display: none;
+}
+
 .user-form-grid small {
     color: var(--muted);
     font-weight: 400;
@@ -4677,71 +4692,6 @@ body.sidebar-open {
     border-color: #64152f;
 }
 
-/* Staff Records Table */
-.staff-records-table {
-    width: 100%;
-    min-width: 0;
-    table-layout: fixed;
-    border-collapse: collapse;
-}
-
-.staff-records-table th,
-.staff-records-table td {
-    padding: 13px 10px;
-    border-bottom: 1px solid #e1dce0;
-    text-align: left;
-    vertical-align: middle;
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-.staff-records-table thead th {
-    background: #f7f0f3;
-    color: #4b1020;
-    font-weight: 600;
-    white-space: normal;
-    overflow-wrap: normal;
-    word-break: normal;
-    font-size: 12px;
-}
-
-/* Adjusted Column Widths */
-.staff-records-table th:nth-child(1),
-.staff-records-table td:nth-child(1) {
-    width: 11%;
-}
-
-.staff-records-table th:nth-child(2),
-.staff-records-table td:nth-child(2) {
-    width: 13%;
-}
-
-.staff-records-table th:nth-child(3),
-.staff-records-table td:nth-child(3) {
-    width: 10%;
-}
-
-.staff-records-table th:nth-child(4),
-.staff-records-table td:nth-child(4) {
-    width: 21%;
-}
-
-.staff-records-table th:nth-child(5),
-.staff-records-table td:nth-child(5) {
-    width: 10%;
-}
-
-.staff-records-table th:nth-child(6),
-.staff-records-table td:nth-child(6) {
-    width: 20%;
-}
-
-.staff-records-table th:nth-child(7),
-.staff-records-table td:nth-child(7) {
-    width: 15%;
-}
-
 /* Email Display */
 .staff-records-table .staff-email {
     white-space: nowrap;
@@ -4773,10 +4723,6 @@ body.sidebar-open {
     .student-search-filters span {
         padding: 8px 12px;
     }
-
-    .staff-records-table {
-        min-width: 700px;
-    }
 }
 
 
@@ -4784,72 +4730,9 @@ body.sidebar-open {
 /* =====================================================
    Migrated from admin/student_records.php (style block 1)
 ===================================================== */
-/* Student Records Table */
-.student-records-table {
-    width: 100%;
-    min-width: 780px;
-    table-layout: fixed;
-    border-collapse: collapse;
-}
-
-.student-records-table th,
-.student-records-table td {
-    padding: 12px 8px;
-    border-bottom: 1px solid #d9dce3;
-    text-align: left;
-    vertical-align: middle;
-    overflow-wrap: anywhere;
-    font-size: 14px;
-}
-
-/* Table Header */
-.student-records-table thead th {
-    background: #f7f0f3;
-    color: #4b1020;
-    font-weight: 600;
-}
-
-/* Column Widths - 12 Digit LRN Included */
-.student-records-table th:nth-child(1),
-.student-records-table td:nth-child(1) {
-    width: 12%;
+/* Keep learner reference numbers together when the table is narrow. */
+.student-records-table :is(th, td):first-child {
     white-space: nowrap;
-    font-size: 11px;
-}
-
-.student-records-table th:nth-child(2),
-.student-records-table td:nth-child(2) {
-    width: 16%;
-}
-
-.student-records-table th:nth-child(3),
-.student-records-table td:nth-child(3) {
-    width: 9%;
-}
-
-.student-records-table th:nth-child(4),
-.student-records-table td:nth-child(4) {
-    width: 11%;
-}
-
-.student-records-table th:nth-child(5),
-.student-records-table td:nth-child(5) {
-    width: 11%;
-}
-
-.student-records-table th:nth-child(6),
-.student-records-table td:nth-child(6) {
-    width: 13%;
-}
-
-.student-records-table th:nth-child(7),
-.student-records-table td:nth-child(7) {
-    width: 13%;
-}
-
-.student-records-table th:nth-child(8),
-.student-records-table td:nth-child(8) {
-    width: 15%;
 }
 
 /* Student Action Buttons */
@@ -5210,17 +5093,6 @@ body.sidebar-open {
 
 .announcement-status.status-expired {
     --status-dot: #866024;
-}
-
-.announcement-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.announcement-actions a,
-.announcement-actions button {
-    font-size: .85rem;
 }
 
 .announcement-empty {
@@ -5587,11 +5459,6 @@ body.sidebar-open {
     min-width: 750px;
 }
 
-.grades-table th:not(:first-child),
-.grades-table td:not(:first-child) {
-    text-align: center;
-}
-
 .grades-table td:not(:first-child) {
     font-weight: 600;
 }
@@ -5738,46 +5605,10 @@ body.sidebar-open {
     min-width: 850px;
 }
 
-.scholarship-program-table th:last-child,
-.scholarship-program-table td:last-child {
-    min-width: 190px;
-}
-
-.scholarship-program-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: nowrap;
-}
-
 .scholarship-toggle-form {
     display: inline-flex;
     margin: 0;
     padding: 0;
-}
-
-.scholarship-toggle-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 105px;
-    height: 46px;
-    min-width: 105px;
-    box-sizing: border-box;
-    padding: 0 10px;
-    border: none;
-    border-radius: 10px;
-    background-color: #eeeeee;
-    color: #111111;
-    font-size: 14px;
-    font-weight: 600;
-    text-align: center;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.scholarship-toggle-button:hover {
-    background-color: #dddddd;
 }
 
 .scholarship-form-actions {
@@ -5790,45 +5621,6 @@ body.sidebar-open {
 .scholarship-cancel-link {
     display: inline-block;
 }
-
-/* SCHOLARSHIP PROGRAM TABLE DIVIDERS */
-
-.scholarship-program-table {
-    width: 100%;
-    border-collapse: collapse !important;
-}
-
-/* Header cells */
-.scholarship-program-table thead th {
-    padding: 16px 15px;
-    border-bottom: 1px solid #d8cdd3 !important;
-    text-align: left;
-}
-
-/* Body cells */
-.scholarship-program-table tbody td {
-    padding: 16px 15px;
-    border-bottom: 1px solid #dce1e7 !important;
-    vertical-align: middle;
-}
-
-/* Remove right border on last column */
-.scholarship-program-table th:last-child,
-.scholarship-program-table td:last-child {
-    border-right: none;
-}
-
-/* Remove bottom border on last row */
-.scholarship-program-table tbody tr:last-child td {
-    border-bottom: none !important;
-}
-
-/* Hover effect */
-.scholarship-program-table tbody tr:hover {
-    background-color: #faf7f9;
-}
-
-
 
 /* =========================================================
    SCHOLARSHIP DASHBOARD - ALIGNMENT AND VISUAL HIERARCHY
@@ -6410,6 +6202,18 @@ body.sidebar-open {
     overflow-wrap: anywhere;
 }
 
+.portal-application-result {
+    scroll-margin-top: 1rem;
+}
+
+.portal-application-result:target {
+    border-color: var(--maroon);
+}
+
+.application-decision-note {
+    margin-block: .5em 1em;
+}
+
 .portal-dashboard-links {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -6555,27 +6359,109 @@ body.sidebar-open {
     stroke-linejoin: round;
 }
 
-:is(.table-responsive, .table-container, .announcement-table-wrapper, .stipend-table-wrap) > table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: .92rem;
+/* On-screen portal tables. Standalone report documents have their own stylesheet. */
+@media screen {
+    .portal-layout .page-container :is(.table-container, .table-responsive, .table-scroll,
+        .records-table-wrapper, .staff-table-container, .announcement-table-wrapper,
+        .masterlist-table-wrap, .renewal-table-wrap, .stipend-table-wrap) {
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+    }
+
+    .portal-layout .page-container table {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        table-layout: auto;
+        border-collapse: collapse;
+        font-size: .92rem;
+    }
+
+    .portal-layout .page-container table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+        padding: 8px 12px;
+        border: 0;
+        border-block-end: 1px solid var(--line);
+        vertical-align: middle;
+        text-align: start;
+        overflow-wrap: normal;
+        font-size: inherit;
+        line-height: 1.5;
+    }
+
+    .portal-layout .page-container table > thead > tr > th {
+        background: #f7eef1;
+        color: var(--maroon-dark);
+        font-weight: 700;
+        white-space: normal;
+    }
+
+    .portal-layout .page-container table > tbody > tr:hover {
+        background: #faf7f9;
+    }
+
+    .portal-layout .page-container table .portal-table-compact,
+    .portal-layout .page-container table .portal-table-number {
+        width: 1%;
+    }
+
+    .portal-layout .page-container table .portal-table-compact {
+        white-space: nowrap;
+    }
+
+    .portal-layout .page-container table .portal-table-number {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .portal-layout .page-container .staff-records-table td.staff-email {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .portal-layout .page-container table td.portal-table-number {
+        white-space: nowrap;
+    }
+
+    .portal-layout .page-container table > :is(thead, tbody) > tr > .portal-icon-action-column {
+        padding: 6px;
+        width: 1%;
+        text-align: center;
+        white-space: nowrap;
+    }
 }
 
-:is(.table-responsive, .table-container, .announcement-table-wrapper, .stipend-table-wrap) > table :is(th, td) {
-    padding: 11px 13px;
-    border-bottom: 1px solid var(--line);
-    vertical-align: middle;
+@media screen and (min-width: 901px) {
+    .portal-layout .page-container table th.portal-table-number {
+        white-space: nowrap;
+    }
 }
 
-:is(.table-responsive, .table-container, .announcement-table-wrapper, .stipend-table-wrap) > table thead th {
-    background: #f7eef1;
-    color: var(--maroon-dark);
-    font-weight: 700;
+@media screen {
+    .portal-layout .page-container .section-management-table {
+        min-width: 42rem;
+        table-layout: fixed;
+    }
+
+    .section-management-table col.section-action-track {
+        width: 56px;
+    }
+
+    .portal-layout .page-container .section-management-table th.portal-table-number {
+        width: auto;
+        white-space: normal;
+    }
 }
 
-:is(.table-responsive, .table-container, .announcement-table-wrapper, .stipend-table-wrap) > table .portal-table-number {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
+.portal-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .portal-delete-dialog {
@@ -6598,9 +6484,6 @@ body.sidebar-open {
 }
 
 @media (max-width: 560px) {
-    .portal-dashboard-role-mark {
-        display: none;
-    }
 }
 
 
@@ -6648,7 +6531,7 @@ body.sidebar-open {
     margin-block-end: 12px;
 }
 
-.portal-list-toolbar > h2 {
+.portal-list-toolbar > :is(h1, h2) {
     margin: 0;
 }
 
@@ -6762,6 +6645,7 @@ body.portal-layout {
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
 
 .portal-dashboard-heading-with-intro {
     min-height: clamp(156px, 14vw, 184px);
@@ -6937,23 +6821,6 @@ body.portal-layout {
     --student-status-dot: #a12622;
 }
 
-.portal-row-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.portal-row-table :is(th, td) {
-    padding: 12px 14px;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-}
-
-.portal-row-table th {
-    color: var(--maroon-dark);
-    background: #f7edf1;
-}
-
 .scholarship-page-toolbar {
     flex-wrap: wrap;
     margin-block-end: 20px;
@@ -6984,17 +6851,6 @@ body.portal-layout {
 
 .portal-skip-link:not(:focus) {
     clip-path: inset(50%);
-}
-
-.admin-account-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.admin-account-actions form {
-    margin: 0;
 }
 
 .student-record-delete {
@@ -7183,4 +7039,99 @@ body.portal-layout {
         min-height: 38px;
         padding: 5px 0;
     }
+}
+
+.has-role-sidebar tbody td a.button.button-outline {
+    text-decoration: none;
+}
+
+.portal-row-actions > .portal-row-trigger {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--maroon);
+    cursor: pointer;
+    list-style: none;
+}
+
+.portal-row-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.portal-row-actions[open] > .portal-row-trigger,
+.portal-row-trigger:hover {
+    background: #f7edf1;
+}
+
+.portal-row-trigger:focus-visible,
+.portal-row-action-panel .portal-record-action:focus-visible {
+    outline: 2px solid var(--maroon);
+    outline-offset: -2px;
+}
+
+.portal-row-action-panel {
+    width: 11rem;
+    max-width: calc(100vw - 16px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.portal-row-action-panel[popover] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.portal-row-action-panel form {
+    display: block;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-row-action-panel .portal-record-action {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--maroon);
+    font-weight: 600;
+    text-align: start;
+    text-decoration: none;
+}
+
+.portal-row-action-panel .portal-record-action:hover {
+    background: #f7edf1;
+}
+
+.portal-enrollment-documents:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+}
+
+.portal-enrollment-documents h2,
+.portal-enrollment-documents p {
+    margin: 0;
+}
+
+.grades-table caption {
+    padding-block: .5em;
+    text-align: start;
+    font-weight: 700;
 }

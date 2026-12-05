@@ -16,7 +16,7 @@ if (portalDeleteDialog && typeof portalDeleteDialog.showModal === 'function') {
         pendingButton = event.submitter;
         document.getElementById('portalDeleteTitle').textContent = form.dataset.confirmTitle || 'Confirm removal';
         document.getElementById('portalDeleteMessage').textContent = form.dataset.confirmDelete;
-        document.getElementById('portalDeleteConfirm').textContent = form.dataset.confirmLabel || pendingButton?.textContent.trim() || 'Delete';
+        document.getElementById('portalDeleteConfirm').textContent = form.dataset.confirmLabel || (pendingButton?.textContent.trim() === 'Remove' ? 'Remove' : 'Confirm Delete');
         portalDeleteDialog.returnValue = '';
         portalDeleteDialog.showModal();
     });
@@ -27,7 +27,8 @@ if (portalDeleteDialog && typeof portalDeleteDialog.showModal === 'function') {
             pendingForm.requestSubmit(pendingButton || undefined);
             confirmedForm = null;
         } else {
-            pendingButton?.focus();
+            const rowTrigger = pendingButton?.closest('.portal-row-actions')?.querySelector('.portal-row-trigger');
+            (rowTrigger || pendingButton)?.focus();
         }
         pendingForm = null;
         pendingButton = null;

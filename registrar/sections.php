@@ -2,6 +2,10 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_role('School Registrar');
 
+require_once __DIR__ . '/../includes/section_list_filters.php';
+require_once __DIR__ . '/../includes/teacher_roster.php';
+require_once __DIR__ . '/../includes/teacher_section_assignments.php';
+
 $pageTitle = 'Section Management';
 $error = '';
 $success = '';
@@ -11,13 +15,10 @@ if (!is_portal_live_refresh()) {
 }
 
 $editingSection = null;
-$search = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 100) : '';
-$gradeFilter = $_GET['grade'] ?? '';
-if (!in_array($gradeFilter, ['7', '8', '9', '10'], true)) {
-    $gradeFilter = '';
-}
-$yearFilter = filter_var($_GET['year'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: '';
-$sectionFilters = array_filter(['q' => $search, 'grade' => $gradeFilter, 'year' => $yearFilter]);
+$sectionFilters = section_list_filters($_GET);
+$search = $sectionFilters['q'] ?? '';
+$gradeFilter = $sectionFilters['grade'] ?? '';
+$yearFilter = $sectionFilters['year'] ?? '';
 $listPath = BASE_URL . '/registrar/sections.php';
 $listQuery = $sectionFilters ? '?' . http_build_query($sectionFilters) : '';
 $listUrl = $listPath . $listQuery;
@@ -207,9 +208,12 @@ if ($showSectionForm) {
         $params['year'] = $yearFilter;
     }
     $where = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
+    $rosterSql = teacher_roster_membership_sql();
     $sectionsQuery = $pdo->prepare(
         "SELECT s.section_id, s.section_name, g.grade_level, y.school_year,
-                (SELECT COUNT(*) FROM students st WHERE st.current_section_id = s.section_id) AS assigned_students,
+                (SELECT COUNT(DISTINCT roster.student_id) FROM ($rosterSql) roster
+                 WHERE roster.section_id = s.section_id AND roster.school_year_id = s.school_year_id) AS assigned_students,
+                EXISTS (SELECT 1 FROM students st WHERE st.current_section_id = s.section_id) AS has_student_records,
                 EXISTS (SELECT 1 FROM enrollment_applications ea WHERE ea.assigned_section_id = s.section_id) AS has_applications,
                 EXISTS (SELECT 1 FROM teacher_section_assignments tsa WHERE tsa.section_id = s.section_id) AS has_teachers
          FROM sections s
@@ -220,6 +224,7 @@ if ($showSectionForm) {
     );
     $sectionsQuery->execute($params);
     $sections = $sectionsQuery->fetchAll(PDO::FETCH_ASSOC);
+    $teachersBySection = section_teacher_assignments($pdo, array_column($sections, 'section_id'));
 }
 
 require_once __DIR__ . '/../includes/header.php';
@@ -233,7 +238,10 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if ($showSectionForm): ?>
         <h1><?= e($pageTitle) ?></h1>
     <?php else: ?>
-        <h1>Section Management</h1>
+        <div class="portal-list-toolbar">
+            <h1>Section Management</h1>
+            <a class="button button-primary portal-add-action" href="<?= e($addUrl) ?>"><span class="portal-add-icon" aria-hidden="true">+</span>Add Section</a>
+        </div>
     <?php endif; ?>
 
     <?php if ($success): ?>
@@ -290,11 +298,6 @@ require_once __DIR__ . '/../includes/header.php';
         </form>
     <?php else: ?>
 
-    <div class="portal-list-toolbar">
-        <h2>Existing Sections</h2>
-        <a class="button button-primary portal-add-action" href="<?= e($addUrl) ?>"><span class="portal-add-icon" aria-hidden="true">+</span>Add Section</a>
-    </div>
-
     <nav class="application-status-links" aria-label="Filter sections by grade">
         <?php foreach (['', '7', '8', '9', '10'] as $tabGrade): ?>
             <?php
@@ -345,14 +348,19 @@ require_once __DIR__ . '/../includes/header.php';
     <p class="muted" id="section-results"><?= count($sections) ?> <?= count($sections) === 1 ? 'section' : 'sections' ?> found</p>
 
     <div class="table-responsive">
-        <table>
+        <table class="section-management-table">
+            <colgroup>
+                <col span="5">
+                <col class="section-action-track">
+            </colgroup>
             <thead>
                 <tr>
-                    <th>Section</th>
-                    <th>Grade</th>
-                    <th>School Year</th>
+                    <th scope="col">Section</th>
+                    <th scope="col">Grade</th>
+                    <th scope="col">School Year</th>
+                    <th scope="col">Assigned Teachers</th>
                     <th class="portal-table-number">Students assigned</th>
-                    <th>Action</th>
+                    <th scope="col" class="portal-icon-action-column"><span class="portal-visually-hidden">Actions</span></th>
                 </tr>
             </thead>
 
@@ -362,44 +370,61 @@ require_once __DIR__ . '/../includes/header.php';
                         <td><?= e($row['section_name']) ?></td>
                         <td><?= e($row['grade_level']) ?></td>
                         <td><?= e($row['school_year']) ?></td>
-                        <td class="portal-table-number"><?= number_format((int) $row['assigned_students']) ?></td>
+                        <?php $assignedTeachers = $teachersBySection[$row['section_id']] ?? []; ?>
                         <td>
-                            <div class="section-row-actions">
-                                <a
-                                    class="button button-outline portal-record-action"
-                                    href="<?= e($listPath . '?' . http_build_query($sectionFilters + ['edit' => (int) $row['section_id']])) ?>"
-                                >
-                                    Edit
-                                </a>
+                            <?php if (!$assignedTeachers): ?>
+                                <span class="muted">Unassigned</span>
+                            <?php else: ?>
+                                <?= e(implode(', ', array_map('teacher_assignment_name', $assignedTeachers))) ?>
+                            <?php endif; ?>
+                        </td>
+                        <td class="portal-table-number"><?= number_format((int) $row['assigned_students']) ?></td>
+                        <td class="portal-icon-action-column">
+                            <details class="portal-row-actions">
+                                <?php $rowActionLabel = 'More actions for section ' . $row['section_name']; ?>
+                                <?php require __DIR__ . '/../includes/row_action_trigger.php'; ?>
+                                <div class="portal-row-action-panel">
+                                    <a class="button button-outline portal-record-action"
+                                       href="<?= e(BASE_URL . '/registrar/section_details.php?' . http_build_query($sectionFilters + ['section' => (int) $row['section_id']])) ?>"
+                                       aria-label="<?= e('View section ' . $row['section_name']) ?>">
+                                        View
+                                    </a>
+                                    <a
+                                        class="button button-outline portal-record-action"
+                                        href="<?= e($listPath . '?' . http_build_query($sectionFilters + ['edit' => (int) $row['section_id']])) ?>"
+                                    >
+                                        Edit
+                                    </a>
 
-                                <?php
-                                $usedBy = [];
-                                if ($row['assigned_students']) $usedBy[] = 'student records';
-                                if ($row['has_applications']) $usedBy[] = 'enrollment applications';
-                                if ($row['has_teachers']) $usedBy[] = 'teacher assignments';
-                                ?>
-                                <?php if ($usedBy): ?>
-                                    <button type="button" class="button portal-record-action section-delete-unavailable"
-                                        aria-haspopup="dialog"
-                                        data-section-in-use="<?= e($row['section_name'] . ' is still in use by ' . implode(', ', $usedBy) . '.') ?>">
-                                        Delete
-                                    </button>
-                                <?php else: ?>
-                                    <form method="post" action="<?= e($deleteUrl) ?>"
-                                          data-confirm-delete="Delete <?= e($row['section_name']) ?> (Grade <?= e($row['grade_level']) ?>, <?= e($row['school_year']) ?>)? This action cannot be undone.">
-                                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                                        <input type="hidden" name="section_id" value="<?= (int) $row['section_id'] ?>">
-                                        <button class="button portal-record-action button-danger-outline" type="submit">Delete</button>
-                                    </form>
-                                <?php endif; ?>
-                            </div>
+                                    <?php
+                                    $usedBy = [];
+                                    if ($row['has_student_records']) $usedBy[] = 'student records';
+                                    if ($row['has_applications']) $usedBy[] = 'enrollment applications';
+                                    if ($row['has_teachers']) $usedBy[] = 'teacher assignments';
+                                    ?>
+                                    <?php if ($usedBy): ?>
+                                        <button type="button" class="button portal-record-action section-delete-unavailable"
+                                            aria-haspopup="dialog"
+                                            data-section-in-use="<?= e($row['section_name'] . ' is still in use by ' . implode(', ', $usedBy) . '.') ?>">
+                                            Delete
+                                        </button>
+                                    <?php else: ?>
+                                        <form method="post" action="<?= e($deleteUrl) ?>"
+                                              data-confirm-delete="Delete <?= e($row['section_name']) ?> (Grade <?= e($row['grade_level']) ?>, <?= e($row['school_year']) ?>)? This action cannot be undone.">
+                                            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                                            <input type="hidden" name="section_id" value="<?= (int) $row['section_id'] ?>">
+                                            <button class="button button-outline portal-record-action" type="submit">Delete</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            </details>
                         </td>
                     </tr>
                 <?php endforeach; ?>
 
                 <?php if (!$sections): ?>
                     <tr>
-                        <td colspan="5">No sections match your search and filters.</td>
+                        <td colspan="6">No sections match your search and filters.</td>
                     </tr>
                 <?php endif; ?>
             </tbody>
@@ -422,9 +447,12 @@ require_once __DIR__ . '/../includes/header.php';
     <script>
         const sectionInUseDialog = document.getElementById('sectionInUseDialog');
         const sectionInUseMessage = document.getElementById('sectionInUseMessage');
+        let sectionInUseTrigger;
+        sectionInUseDialog.addEventListener('close', () => sectionInUseTrigger?.focus());
         document.addEventListener('click', function (event) {
             const button = event.target.closest('[data-section-in-use]');
             if (!button) return;
+            sectionInUseTrigger = button.closest('.portal-row-actions')?.querySelector('.portal-row-trigger');
             sectionInUseMessage.textContent = button.dataset.sectionInUse;
             sectionInUseDialog.showModal();
         });
@@ -458,7 +486,6 @@ require_once __DIR__ . '/../includes/header.php';
     font-size: .9rem;
 }
 
-.section-row-actions,
 .section-form-actions {
     display: flex;
     align-items: center;
@@ -466,25 +493,8 @@ require_once __DIR__ . '/../includes/header.php';
     flex-wrap: wrap;
 }
 
-.section-row-actions form {
-    margin: 0;
-}
-
-.section-row-actions .button,
 .section-form-actions .button {
     white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-    .section-row-actions {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .section-row-actions .button {
-        width: 100%;
-        text-align: center;
-    }
 }
 </style>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

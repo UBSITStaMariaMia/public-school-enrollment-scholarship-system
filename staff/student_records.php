@@ -21,13 +21,9 @@ if (!is_portal_live_refresh()) {
 }
 
 $error = '';
-$gradingPeriods = [
-    'First Quarter',
-    'Second Quarter',
-    'Third Quarter',
-    'Fourth Quarter'
-];
+require_once __DIR__ . '/../includes/grading_periods.php';
 
+$attendanceToday = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
 $attendanceStatuses = [
     'Present',
     'Absent',
@@ -41,6 +37,7 @@ $activeSchoolYear = $pdo->query(
      WHERE status = 'Active'
      LIMIT 1"
 )->fetch();
+$gradingPeriods = school_grading_periods($activeSchoolYear['school_year'] ?? '');
 
 $selectedStudentId = filter_var($_GET['student_id'] ?? null, FILTER_VALIDATE_INT);
 
@@ -371,7 +368,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $dateParts = explode('-', $attendanceDate);
 
                     if (
-                        count($dateParts) !== 3 ||
+                        !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $attendanceDate) ||
                         !checkdate(
                             (int) ($dateParts[1] ?? 0),
                             (int) ($dateParts[2] ?? 0),
@@ -379,6 +376,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         )
                     ) {
                         throw new RuntimeException('Please enter a valid attendance date.');
+                    }
+
+                    if ($attendanceDate > $attendanceToday) {
+                        throw new RuntimeException('Attendance date must be today or earlier.');
                     }
 
                     if (!in_array($attendanceStatus, $attendanceStatuses, true)) {
@@ -713,8 +714,8 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if ($assignedSubjects): ?>
 
         <section class="form-card">
-            <h2>Grade Management</h2>
-            <p>Enter or update the student's grade for an assigned subject.</p>
+            <h2>Record a Grade</h2>
+            <p>Enter the computed grade for the selected period and subject.</p>
 
             <form method="POST">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -738,7 +739,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="form-group">
                         <label for="grading_period">Grading Period</label>
                         <select name="grading_period" id="grading_period" required>
-                            <option value="">Select Quarter</option>
+                            <option value="">Select grading period</option>
 
                             <?php foreach ($gradingPeriods as $period): ?>
                                 <option value="<?= e($period) ?>">
@@ -782,7 +783,7 @@ require_once __DIR__ . '/../includes/header.php';
         </section>
 
         <section class="form-card">
-            <h2>Attendance Management</h2>
+            <h2>Record Subject Attendance</h2>
             <p>Record or update the student's attendance for an assigned subject.</p>
 
             <form method="POST">
@@ -810,7 +811,8 @@ require_once __DIR__ . '/../includes/header.php';
                             type="date"
                             name="attendance_date"
                             id="attendance_date"
-                            value="<?= e(date('Y-m-d')) ?>"
+                            value="<?= e($attendanceToday) ?>"
+                            max="<?= e($attendanceToday) ?>"
                             required
                         >
                     </div>
@@ -869,7 +871,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <tr>
                             <th>Subject</th>
                             <th>Grading Period</th>
-                            <th>Grade</th>
+                            <th class="portal-table-number">Grade</th>
                             <th>Remarks</th>
                             <th>Recorded By</th>
                         </tr>
@@ -882,7 +884,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?= e($record['subject_code'] . ' - ' . $record['subject_name']) ?>
                                 </td>
                                 <td><?= e($record['grading_period'] ?? '') ?></td>
-                                <td><?= e((string) $record['grade']) ?></td>
+                                <td class="portal-table-number"><?= e((string) $record['grade']) ?></td>
                                 <td><?= e($record['remarks'] ?? '') ?></td>
                                 <td><?= e($record['recorded_by_name'] ?? 'Previous record') ?></td>
                             </tr>
@@ -896,7 +898,7 @@ require_once __DIR__ . '/../includes/header.php';
     </section>
 
     <section class="form-card" data-live-region="Attendance records">
-        <h2>Attendance Records</h2>
+        <h2>Subject Attendance Records</h2>
 
         <?php if ($attendanceRecords): ?>
             <div class="table-container">

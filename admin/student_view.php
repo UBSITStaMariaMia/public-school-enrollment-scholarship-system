@@ -382,7 +382,7 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
                         <th>School Year</th>
                         <th>Subject</th>
                         <th>Grading Period</th>
-                        <th>Grade</th>
+                        <th class="portal-table-number">Grade</th>
                         <th>Remarks</th>
                     </tr>
                 </thead>
@@ -393,7 +393,7 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
                             <td><?= e($grade['school_year']) ?></td>
                             <td><?= e($grade['subject_name']) ?></td>
                             <td><?= e($grade['grading_period'] ?? '—') ?></td>
-                            <td><?= e((string) ($grade['grade'] ?? '—')) ?></td>
+                            <td class="portal-table-number"><?= e((string) ($grade['grade'] ?? '—')) ?></td>
                             <td><?= e($grade['remarks'] ?? '—') ?></td>
                         </tr>
                     <?php endforeach; ?>
@@ -536,7 +536,7 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
                 <thead>
                     <tr>
                         <th>Program</th>
-                        <th>Amount</th>
+                        <th class="portal-table-number">Amount</th>
                         <th>Release Date</th>
                         <th>Recipient</th>
                         <th>Claiming Status</th>
@@ -548,7 +548,7 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
                     <?php foreach ($stipends as $stipend): ?>
                         <tr>
                             <td><?= e($stipend['program_name']) ?></td>
-                            <td><?= e((string) $stipend['amount']) ?></td>
+                            <td class="portal-table-number"><?= e((string) $stipend['amount']) ?></td>
                             <td><?= e($stipend['release_date'] ?? '—') ?></td>
                             <td><?= e($stipend['recipient_name']) ?></td>
                             <td><?= e($stipend['claiming_status']) ?></td>

@@ -5,8 +5,8 @@
                 <thead>
                     <tr>
                         <th>Application Status</th>
-                        <th>Total</th>
-                        <th>Percentage</th>
+                        <th class="portal-table-number">Total</th>
+                        <th class="portal-table-number">Percentage</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -19,14 +19,14 @@
                         ?>
                         <tr>
                             <td><?= e($status) ?></td>
-                            <td><?= e($total) ?></td>
-                            <td><?= e(number_format($percentage, 1)) ?>%</td>
+                            <td class="portal-table-number"><?= e($total) ?></td>
+                            <td class="portal-table-number"><?= e(number_format($percentage, 1)) ?>%</td>
                         </tr>
                     <?php endforeach; ?>
                     <tr class="report-table-total">
                         <td>Total Applications</td>
-                        <td><?= e($totalApplications) ?></td>
-                        <td><?= $totalApplications > 0 ? '100%' : '0%' ?></td>
+                        <td class="portal-table-number"><?= e($totalApplications) ?></td>
+                        <td class="portal-table-number"><?= $totalApplications > 0 ? '100%' : '0%' ?></td>
                     </tr>
                 </tbody>
             </table>
@@ -40,8 +40,8 @@
                 <thead>
                     <tr>
                         <th>Enrollment Type</th>
-                        <th>Total</th>
-                        <th>Percentage</th>
+                        <th class="portal-table-number">Total</th>
+                        <th class="portal-table-number">Percentage</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -54,14 +54,14 @@
                         ?>
                         <tr>
                             <td><?= e($type) ?></td>
-                            <td><?= e($total) ?></td>
-                            <td><?= e(number_format($percentage, 1)) ?>%</td>
+                            <td class="portal-table-number"><?= e($total) ?></td>
+                            <td class="portal-table-number"><?= e(number_format($percentage, 1)) ?>%</td>
                         </tr>
                     <?php endforeach; ?>
                     <tr class="report-table-total">
                         <td>Total Applications by Type</td>
-                        <td><?= e($totalByType) ?></td>
-                        <td><?= $totalByType > 0 ? '100%' : '0%' ?></td>
+                        <td class="portal-table-number"><?= e($totalByType) ?></td>
+                        <td class="portal-table-number"><?= $totalByType > 0 ? '100%' : '0%' ?></td>
                     </tr>
                 </tbody>
             </table>
@@ -76,10 +76,10 @@
                     <tr>
                         <th>Grade Level</th>
                         <?php foreach ($applicationStatuses as $status): ?>
-                            <th><?= e($status) ?></th>
+                            <th class="portal-table-number"><?= e($status) ?></th>
                         <?php endforeach; ?>
-                        <th>Total</th>
-                        <th>Share</th>
+                        <th class="portal-table-number">Total</th>
+                        <th class="portal-table-number">Share</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -94,10 +94,10 @@
                         <tr>
                             <td>Grade <?= e($grade['grade_level']) ?></td>
                             <?php foreach ($applicationStatuses as $status): ?>
-                                <td><?= e($gradeCounts[$gradeId][$status] ?? 0) ?></td>
+                                <td class="portal-table-number"><?= e($gradeCounts[$gradeId][$status] ?? 0) ?></td>
                             <?php endforeach; ?>
-                            <td><strong><?= e($gradeTotal) ?></strong></td>
-                            <td><?= e(number_format($gradeShare, 1)) ?>%</td>
+                            <td class="portal-table-number"><strong><?= e($gradeTotal) ?></strong></td>
+                            <td class="portal-table-number"><?= e(number_format($gradeShare, 1)) ?>%</td>
                         </tr>
                     <?php endforeach; ?>
 

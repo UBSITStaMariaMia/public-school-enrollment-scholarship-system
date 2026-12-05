@@ -201,7 +201,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="stipend-table-wrap" data-live-region="Stipend history">
             <table>
-                <thead><tr><th scope="col">Recipient</th><th scope="col">Scholar</th><th scope="col">Program</th><th scope="col">School Year</th><th scope="col">Amount</th><th scope="col">Release Date</th><th scope="col">Claiming Status</th><th scope="col">Remarks</th></tr></thead>
+                <thead><tr><th scope="col">Recipient</th><th scope="col">Scholar</th><th scope="col">Program</th><th scope="col">School Year</th><th scope="col" class="portal-table-number">Amount</th><th scope="col">Release Date</th><th scope="col">Claiming Status</th><th scope="col">Remarks</th></tr></thead>
                 <tbody>
                 <?php foreach ($records as $record): ?>
                     <?php $statusClass = $record['claiming_status'] === 'Claimed' ? 'claimed' : ($record['claiming_status'] === 'Unclaimed' ? 'unclaimed' : 'pending'); ?>
@@ -210,7 +210,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <td><?= e($record['first_name'] . ' ' . $record['last_name']) ?><span class="stipend-muted"><?= e($record['lrn'] ?: 'No LRN recorded') ?></span></td>
                         <td><?= e($record['program_name']) ?></td>
                         <td><?= e($record['school_year']) ?></td>
-                        <td>₱<?= number_format((float) $record['amount'], 2) ?></td>
+                        <td class="portal-table-number">₱<?= number_format((float) $record['amount'], 2) ?></td>
                         <td><?= e($record['release_date'] ?: 'Not scheduled') ?></td>
                         <td><span class="scholarship-status-label <?= e($statusClass) ?>"><?= e($record['claiming_status']) ?></span></td>
                         <td><?= e($record['remarks'] ?: '—') ?></td>

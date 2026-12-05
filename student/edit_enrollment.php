@@ -8,11 +8,9 @@ $userId = (int) current_user()['user_id'];
 $errors = [];
 $success = '';
 
-$requiredDocuments = [
-    'PSA Birth Certificate',
-    'Old School Card (before moving up)',
-    'Good Moral Certificate'
-];
+require_once __DIR__ . '/../includes/enrollment_documents.php';
+$documentOptions = enrollment_document_options();
+$requiredDocuments = array_keys($documentOptions);
 
 $allowedTypes = require __DIR__ . '/../includes/enrollment_types.php';
 
@@ -76,8 +74,8 @@ if (!$application) {
     exit('Enrollment application not found.');
 }
 
-/* Only Pending Review applications can be edited */
-$canEdit = $application['application_status'] === 'Pending Review';
+$needsRequirements = $application['application_status'] === 'Incomplete Requirements';
+$canEdit = $needsRequirements || $application['application_status'] === 'Pending Review';
 
 /* Get grade levels */
 $gradeQuery = $pdo->query(
@@ -177,11 +175,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Incoming Grade 7 applications must request Grade 7.';
     }
 
+    if ($values['enrollment_type'] === 'Continuing Student') {
+        $values['available_documents'] = [];
+    }
+
+    $applicableDocuments = enrollment_document_options_for($values['enrollment_type']);
     /* Validate selected supporting document checkboxes */
     foreach ($values['available_documents'] as $selectedIndex) {
         if (
             !ctype_digit($selectedIndex) ||
-            !array_key_exists((int) $selectedIndex, $requiredDocuments)
+            !isset($applicableDocuments[$requiredDocuments[(int) $selectedIndex] ?? ''])
         ) {
             $errors[] = 'An invalid supporting document was selected.';
         }
@@ -189,8 +192,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* Save updates */
     if (!$errors) {
-        $removedFiles = [];
-
         try {
             $pdo->beginTransaction();
 
@@ -199,7 +200,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'UPDATE enrollment_applications
                  SET lrn = :lrn,
                      enrollment_type = :enrollment_type,
-                     requested_grade_level_id = :grade_level_id
+                     requested_grade_level_id = :grade_level_id,
+                     application_status = :updated_status
                  WHERE application_id = :application_id
                    AND student_id = :student_id
                    AND application_status = :application_status'
@@ -211,7 +213,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'grade_level_id' => $values['requested_grade_level_id'],
                 'application_id' => $applicationId,
                 'student_id' => $studentId,
-                'application_status' => 'Pending Review'
+                'updated_status' => 'Pending Review',
+                'application_status' => $application['application_status']
             ]);
 
             if ($updateApplication->rowCount() === 0) {
@@ -231,7 +234,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $checkStatus->execute([
                     'application_id' => $applicationId,
                     'student_id' => $studentId,
-                    'application_status' => 'Pending Review'
+                    'application_status' => $application['application_status']
                 ]);
 
                 if ((int) $checkStatus->fetchColumn() !== 1) {
@@ -263,14 +266,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             $deleteDocument = $pdo->prepare(
-                'DELETE FROM enrollment_documents
+                "DELETE FROM enrollment_documents
                  WHERE application_id = :application_id
-                   AND document_type = :document_type'
+                   AND document_type = :document_type
+                   AND file_path IS NULL
+                   AND verification_status = 'Not Submitted'
+                   AND uploaded_at IS NULL"
             );
 
             $selectedIndexes = array_flip($values['available_documents']);
 
             foreach ($requiredDocuments as $index => $documentName) {
+                if (!isset($applicableDocuments[$documentName])) {
+                    continue;
+                }
                 $isSelected = isset($selectedIndexes[(string) $index]);
                 $existing = $existingDocuments[$documentName] ?? null;
 
@@ -282,10 +291,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'remarks' => 'Student indicated this document is available. No digital file was uploaded.'
                     ]);
                 } elseif (!$isSelected && $existing) {
-                    if (!empty($existing['file_path'])) {
-                        $removedFiles[] = $existing['file_path'];
-                    }
-
                     $deleteDocument->execute([
                         'application_id' => $applicationId,
                         'document_type' => $documentName
@@ -294,34 +299,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $pdo->commit();
-
-            /*
-             * Remove old uploaded files only after the database update
-             * succeeds, and only when they are inside uploads/enrollment.
-             */
-            $uploadDirectory = __DIR__ . '/../uploads/enrollment';
-            $realUploadDirectory = is_dir($uploadDirectory)
-                ? realpath($uploadDirectory)
-                : false;
-
-            if ($realUploadDirectory !== false) {
-                foreach ($removedFiles as $removedFile) {
-                    $oldAbsolutePath = realpath(
-                        __DIR__ . '/../' . ltrim($removedFile, '/\\')
-                    );
-
-                    if (
-                        $oldAbsolutePath !== false &&
-                        str_starts_with(
-                            $oldAbsolutePath,
-                            $realUploadDirectory . DIRECTORY_SEPARATOR
-                        ) &&
-                        is_file($oldAbsolutePath)
-                    ) {
-                        unlink($oldAbsolutePath);
-                    }
-                }
-            }
 
             redirect('/student/my_applications.php?updated=1');
 
@@ -440,33 +417,33 @@ require_once __DIR__ . '/../includes/header.php';
                 <small id="enrollment-grade-hint" aria-live="polite"></small>
             </label>
 
-            <h2>2. Supporting Documents</h2>
+            <p class="portal-enrollment-note" data-enrollment-confirmation hidden>Confirm your intent to continue at this school. For minors, a parent or legal guardian must submit the official confirmation slip through the registrar’s authorized channel.</p>
+            <div class="portal-enrollment-documents" data-enrollment-documents>
+                <h2>Supporting Documents</h2>
+                <p class="muted" data-enrollment-document-guidance>Mark the documents you have. The registrar will verify them.</p>
 
-            <p class="muted">
-                Check the supporting documents you currently have. You may leave
-                documents unchecked if you do not have them yet.
-            </p>
 
-            <div class="document-checklist">
-                <?php foreach ($requiredDocuments as $index => $documentName): ?>
-                    <?php $isSelected = in_array((string) $index, $values['available_documents'], true); ?>
+                <div class="document-checklist">
+                    <?php foreach ($requiredDocuments as $index => $documentName): ?>
+                        <?php $isSelected = in_array((string) $index, $values['available_documents'], true); ?>
 
-                    <div class="document-checklist-item">
-                        <label class="document-checkbox">
-                            <input type="checkbox"
-                                   name="available_documents[]"
-                                   value="<?= $index ?>"
-                                   <?= $isSelected ? 'checked' : '' ?>>
-                            <span><?= e($documentName) ?></span>
-                        </label>
-                    </div>
-                <?php endforeach; ?>
+                        <div class="document-checklist-item" <?= $index === 0 ? 'data-enrollment-identity' : '' ?>>
+                            <label class="document-checkbox">
+                                <input type="checkbox"
+                                       name="available_documents[]"
+                                       value="<?= $index ?>"
+                                       <?= $isSelected ? 'checked' : '' ?>>
+                                <span><?= e($documentOptions[$documentName]) ?></span>
+                            </label>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
             </div>
 
             <div class="edit-actions">
 
                 <button type="submit" class="button button-primary">
-                    Save Changes
+                    <?= $needsRequirements ? 'Resubmit for Review' : 'Save Changes' ?>
                 </button>
 
                 <a href="<?= BASE_URL ?>/student/my_applications.php"

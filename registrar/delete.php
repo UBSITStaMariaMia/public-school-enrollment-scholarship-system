@@ -16,17 +16,8 @@ if (!is_string($token) || !verify_csrf_token($token)) {
     exit('Invalid request. Please refresh the page and try again.');
 }
 
-$returnFilters = [];
-if (is_string($_GET['q'] ?? null) && trim($_GET['q']) !== '') {
-    $returnFilters['q'] = mb_substr(trim($_GET['q']), 0, 100);
-}
-if (in_array($_GET['grade'] ?? null, ['7', '8', '9', '10'], true)) {
-    $returnFilters['grade'] = $_GET['grade'];
-}
-$returnYear = filter_var($_GET['year'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-if ($returnYear) {
-    $returnFilters['year'] = $returnYear;
-}
+require_once __DIR__ . '/../includes/section_list_filters.php';
+$returnFilters = section_list_filters($_GET);
 $returnToSections = static function (array $result) use ($returnFilters): never {
     redirect('/registrar/sections.php?' . http_build_query($returnFilters + $result));
 };

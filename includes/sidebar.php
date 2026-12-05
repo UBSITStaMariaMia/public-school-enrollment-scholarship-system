@@ -93,7 +93,6 @@ if ($sidebarRole === 'System Administrator') {
     $sidebarAdd('Enrollment Review', '/registrar/enrollment_review.php', 'enrollment_review.php', 'enrollment');
     $sidebarAdd('Student Records', '/registrar/student_records.php', 'student_records.php', 'student-record');
     $sidebarAdd('Section Management', '/registrar/sections.php', 'sections.php', 'section');
-    $sidebarAdd('Teacher Assignments', '/registrar/teacher_assignments.php', 'teacher_assignments.php', 'classroom');
     $sidebarAdd('Enrollment Reports', '/registrar/enrollment_reports.php', 'enrollment_reports.php', 'report');
     $sidebarAdd('Announcements', '/registrar/announcements.php', 'announcements.php', 'announcement');
 
@@ -144,6 +143,7 @@ if ($sidebarRole === 'System Administrator') {
 $sidebarRelatedPages = [
     'settings.php' => ['profile.php', 'change_password.php'],
     'enrollment_review.php' => ['review_application.php'],
+    'sections.php' => ['section_details.php'],
     'my_applications.php' => ['edit_enrollment.php', 'scholarship_status.php'],
     'scholarship_programs.php' => ['add_scholarship_program.php', 'edit_scholarship_program.php'],
     'student_records.php' => ['student_records_report.php', 'student_view.php'],

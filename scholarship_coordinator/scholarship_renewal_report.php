@@ -114,8 +114,6 @@ require_once __DIR__ . '/../includes/header.php';
     .renewal-table { width:100%; min-width:980px; border-collapse:collapse; }
     .renewal-table th,.renewal-table td { padding:13px 12px; text-align:left; vertical-align:middle; border-bottom:1px solid var(--line); }
     .renewal-table th { color:var(--maroon-dark); background:#f7edf1; font-size:.9rem; white-space:normal; }
-    .renewal-table tbody tr:nth-child(even) { background:#faf8f9; }
-    .renewal-table tbody tr:hover { background:#f7eef2; }
     .renewal-student-name { display:block; color:var(--text); font-weight:700; min-width: 13rem; overflow-wrap: normal; word-break: normal; }
     .renewal-subtext { display:block; margin-top:4px; color:var(--muted); font-size:.77rem; }
     .renewal-program { display:inline-block; padding:5px 9px; border-radius:20px; background:#f6edf1; color:var(--maroon); font-size:.77rem; font-weight:700; }
