@@ -118,6 +118,12 @@ if (!$section) {
             }
         );
     } else {
+        $coreSubjectQuery = $pdo->prepare(
+            'SELECT subject_name FROM subjects WHERE grade_level_id = :grade AND is_core = 1 ORDER BY subject_name'
+        );
+        $coreSubjectQuery->execute(['grade' => $section['grade_level_id']]);
+        $coreSubjects = $coreSubjectQuery->fetchAll(PDO::FETCH_COLUMN);
+
         $rosterSql = teacher_roster_membership_sql();
         $rosterQuery = $pdo->prepare(
             "SELECT DISTINCT st.student_id, st.lrn, st.first_name, st.middle_name, st.last_name
@@ -232,6 +238,9 @@ require_once __DIR__ . '/../includes/header.php';
     <?php else: ?>
         <h1 data-portal-dialog-page-only><?= e($section['section_name']) ?></h1>
         <p>Grade <?= (int) $section['grade_level'] ?> · School year <?= e($section['school_year']) ?></p>
+
+        <h2>Core Subjects</h2>
+        <p class="muted"><?= e($coreSubjects ? implode(' · ', $coreSubjects) : 'No core subjects configured for this grade level.') ?></p>
 
         <div class="portal-list-toolbar">
             <h2 id="section-assigned-teachers">Assigned Teachers</h2>

@@ -124,7 +124,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $reactivate = $pdo->prepare(
                         "UPDATE student_subject_enrollments
                          SET enrollment_status = 'Enrolled',
-                             assigned_by = :assigned_by
+                             assigned_by = :assigned_by,
+                             auto_assigned = 0
                          WHERE student_id = :student_id
                          AND subject_id = :subject_id
                          AND school_year_id = :school_year_id"
@@ -224,7 +225,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $update = $pdo->prepare(
                         "UPDATE student_subject_enrollments
-                         SET enrollment_status = :status
+                         SET enrollment_status = :status, auto_assigned = 0
                          WHERE subject_enrollment_id = :assignment_id
                          AND student_id = :student_id
                          AND school_year_id = :school_year_id"

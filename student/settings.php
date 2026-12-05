@@ -9,9 +9,6 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="student-account-shell">
-    <div class="portal-back-row">
-        <a class="portal-back-link" href="<?= BASE_URL ?>/student/dashboard.php">Back to Dashboard</a>
-    </div>
     <section class="form-card form-card-wide">
         <h1>Settings</h1>
         <nav aria-label="Account settings">

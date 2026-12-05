@@ -1,6 +1,6 @@
-
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_account_number.php';
 
 require_role('System Administrator');
 
@@ -12,6 +12,8 @@ $allowedRoles = [
     'Enrollment Committee',
     'Scholarship Coordinator'
 ];
+
+$creationRoles = array_diff($allowedRoles, ['Teacher']);
 
 $message = $_SESSION['user_management_message'] ?? '';
 $messageType = $_SESSION['user_management_type'] ?? '';
@@ -47,7 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'Password must contain at least 8 characters.';
             }
 
-            if (!in_array($roleName, $allowedRoles, true)) {
+            if ($roleName === 'Teacher') {
+                redirect('/admin/user_management.php?new=1');
+            }
+            if (!in_array($roleName, $creationRoles, true)) {
                 $errors[] = 'Please select a valid staff role.';
             }
 
@@ -64,21 +69,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } else {
                         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
+                        $pdo->beginTransaction();
+                        $accountNumber = issue_portal_account_number($pdo);
                         $insert = $pdo->prepare(
                             'INSERT INTO users
-                                (role_id, username, email, password_hash, account_status)
+                                (role_id, username, email, account_number, password_hash, account_status)
                              VALUES
-                                (:role_id, :username, :email, :password_hash, :account_status)'
+                                (:role_id, :username, :email, :account_number, :password_hash, :account_status)'
                         );
 
                         $insert->execute([
                             'role_id' => $role['role_id'],
                             'username' => $username,
                             'email' => $email,
+                            'account_number' => $accountNumber,
                             'password_hash' => $passwordHash,
                             'account_status' => 'Active'
                         ]);
 
+                        $pdo->commit();
                         $_SESSION['user_management_message'] =
                             'Staff account created successfully.';
                         $_SESSION['user_management_type'] = 'success';
@@ -86,6 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         redirect('/staff/users.php');
                     }
                 } catch (PDOException $exception) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
                     if ($exception->getCode() === '23000') {
                         $errors[] = 'That username or email address is already registered.';
                     } else {
@@ -198,6 +210,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <section class="form-card">
     <h2>Create Staff Account</h2>
+    <p><a href="<?= BASE_URL ?>/admin/user_management.php?new=1">Create a Teacher Account</a></p>
 
     <form method="POST" action="">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -245,7 +258,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <select id="role_name" name="role_name" required>
                     <option value="">Select a role</option>
 
-                    <?php foreach ($allowedRoles as $role): ?>
+                    <?php foreach ($creationRoles as $role): ?>
                         <option
                             value="<?= e($role) ?>"
                             <?= ($_POST['role_name'] ?? '') === $role ? 'selected' : '' ?>

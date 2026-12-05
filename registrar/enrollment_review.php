@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/core_subject_enrollment.php';
 
 require_role('School Registrar');
 
@@ -241,6 +242,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'section' => $reviewApplication['assigned_section_id'],
                 'year' => $reviewApplication['school_year_id']
             ]);
+        }
+
+        if ($status === 'Approved' || $reviewApplication['application_status'] === 'Approved') {
+            sync_approved_core_subjects(
+                $pdo,
+                (int) $reviewApplication['student_id'],
+                (int) $reviewApplication['school_year_id'],
+                (int) current_user()['user_id']
+            );
         }
 
         $pdo->commit();

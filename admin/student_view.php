@@ -167,9 +167,8 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
     Back to Student Records
     </a>
 </div>
+<div class="student-information-page">
 <section class="form-card">
-
-
     <h1>Student Information</h1>
 
     <h2>
@@ -203,24 +202,24 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
     <h2>Account Information</h2>
 
     <div class="table-responsive">
-    <table>
+    <table class="student-information-fields">
         <tr>
-            <th>Username</th>
+            <th scope="row">Username</th>
             <td><?= e($student['username']) ?></td>
         </tr>
 
         <tr>
-            <th>Email</th>
+            <th scope="row">Email</th>
             <td><?= e($student['email']) ?></td>
         </tr>
 
         <tr>
-            <th>Account Status</th>
+            <th scope="row">Account Status</th>
             <td><?= e($student['account_status']) ?></td>
         </tr>
 
         <tr>
-            <th>Created At</th>
+            <th scope="row">Created At</th>
             <td><?= e($student['created_at']) ?></td>
         </tr>
     </table>
@@ -234,22 +233,22 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
     <h2>Personal Information</h2>
 
     <div class="table-responsive">
-    <table>
-        <tr><th>First Name</th><td><?= e($student['first_name']) ?></td></tr>
-        <tr><th>Middle Name</th><td><?= e($student['middle_name'] ?? '—') ?></td></tr>
-        <tr><th>Last Name</th><td><?= e($student['last_name']) ?></td></tr>
-        <tr><th>Birth Date</th><td><?= e($student['birth_date'] ?? '—') ?></td></tr>
-        <tr><th>Birthplace</th><td><?= e($student['birthplace'] ?? '—') ?></td></tr>
-        <tr><th>Sex</th><td><?= e($student['sex'] ?? '—') ?></td></tr>
-        <tr><th>Civil Status</th><td><?= e($student['civil_status'] ?? '—') ?></td></tr>
-        <tr><th>Nationality</th><td><?= e($student['nationality'] ?? '—') ?></td></tr>
-        <tr><th>Religion</th><td><?= e($student['religion'] ?? '—') ?></td></tr>
-        <tr><th>Contact Number</th><td><?= e($student['contact_number'] ?? '—') ?></td></tr>
-        <tr><th>Current Address</th><td><?= e($student['current_address'] ?? '—') ?></td></tr>
-        <tr><th>Permanent Address</th><td><?= e($student['permanent_address'] ?? '—') ?></td></tr>
-        <tr><th>Grade Level</th><td><?= e($student['grade_level'] ?? 'Not assigned') ?></td></tr>
-        <tr><th>Section</th><td><?= e($student['section_name'] ?? 'Not assigned') ?></td></tr>
-        <tr><th>Readmission Status</th><td><?= e($student['readmission_status']) ?></td></tr>
+    <table class="student-information-fields">
+        <tr><th scope="row">First Name</th><td><?= e($student['first_name']) ?></td></tr>
+        <tr><th scope="row">Middle Name</th><td><?= e($student['middle_name'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Last Name</th><td><?= e($student['last_name']) ?></td></tr>
+        <tr><th scope="row">Birth Date</th><td><?= e($student['birth_date'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Birthplace</th><td><?= e($student['birthplace'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Sex</th><td><?= e($student['sex'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Civil Status</th><td><?= e($student['civil_status'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Nationality</th><td><?= e($student['nationality'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Religion</th><td><?= e($student['religion'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Contact Number</th><td><?= e($student['contact_number'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Current Address</th><td><?= e($student['current_address'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Permanent Address</th><td><?= e($student['permanent_address'] ?? '—') ?></td></tr>
+        <tr><th scope="row">Grade Level</th><td><?= e($student['grade_level'] ?? 'Not assigned') ?></td></tr>
+        <tr><th scope="row">Section</th><td><?= e($student['section_name'] ?? 'Not assigned') ?></td></tr>
+        <tr><th scope="row">Readmission Status</th><td><?= e($student['readmission_status']) ?></td></tr>
     </table>
     </div>
 
@@ -269,24 +268,24 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
             <h3>Mother's Information</h3>
 
             <div class="table-responsive">
-            <table>
-                <tr><th>Name</th><td><?= e($parent['mother_name'] ?? '—') ?></td></tr>
-                <tr><th>Occupation</th><td><?= e($parent['mother_occupation'] ?? '—') ?></td></tr>
-                <tr><th>Contact Number</th><td><?= e($parent['mother_contact_number'] ?? '—') ?></td></tr>
-                <tr><th>Email</th><td><?= e($parent['mother_email'] ?? '—') ?></td></tr>
-                <tr><th>Address</th><td><?= e($parent['mother_address'] ?? '—') ?></td></tr>
+            <table class="student-information-fields">
+                <tr><th scope="row">Name</th><td><?= e($parent['mother_name'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Occupation</th><td><?= e($parent['mother_occupation'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Contact Number</th><td><?= e($parent['mother_contact_number'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Email</th><td><?= e($parent['mother_email'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Address</th><td><?= e($parent['mother_address'] ?? '—') ?></td></tr>
             </table>
             </div>
 
             <h3>Father's Information</h3>
 
             <div class="table-responsive">
-            <table>
-                <tr><th>Name</th><td><?= e($parent['father_name'] ?? '—') ?></td></tr>
-                <tr><th>Occupation</th><td><?= e($parent['father_occupation'] ?? '—') ?></td></tr>
-                <tr><th>Contact Number</th><td><?= e($parent['father_contact_number'] ?? '—') ?></td></tr>
-                <tr><th>Email</th><td><?= e($parent['father_email'] ?? '—') ?></td></tr>
-                <tr><th>Address</th><td><?= e($parent['father_address'] ?? '—') ?></td></tr>
+            <table class="student-information-fields">
+                <tr><th scope="row">Name</th><td><?= e($parent['father_name'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Occupation</th><td><?= e($parent['father_occupation'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Contact Number</th><td><?= e($parent['father_contact_number'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Email</th><td><?= e($parent['father_email'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Address</th><td><?= e($parent['father_address'] ?? '—') ?></td></tr>
             </table>
             </div>
 
@@ -308,14 +307,14 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
         <?php foreach ($guardians as $guardian): ?>
 
             <div class="table-responsive">
-            <table>
-                <tr><th>Name</th><td><?= e($guardian['full_name']) ?></td></tr>
-                <tr><th>Relationship</th><td><?= e($guardian['relationship'] ?? '—') ?></td></tr>
-                <tr><th>Contact Number</th><td><?= e($guardian['contact_number'] ?? '—') ?></td></tr>
-                <tr><th>Email</th><td><?= e($guardian['email'] ?? '—') ?></td></tr>
-                <tr><th>Occupation</th><td><?= e($guardian['occupation'] ?? '—') ?></td></tr>
-                <tr><th>Address</th><td><?= e($guardian['address'] ?? '—') ?></td></tr>
-                <tr><th>Primary Guardian</th><td><?= $guardian['is_primary'] ? 'Yes' : 'No' ?></td></tr>
+            <table class="student-information-fields">
+                <tr><th scope="row">Name</th><td><?= e($guardian['full_name']) ?></td></tr>
+                <tr><th scope="row">Relationship</th><td><?= e($guardian['relationship'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Contact Number</th><td><?= e($guardian['contact_number'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Email</th><td><?= e($guardian['email'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Occupation</th><td><?= e($guardian['occupation'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Address</th><td><?= e($guardian['address'] ?? '—') ?></td></tr>
+                <tr><th scope="row">Primary Guardian</th><td><?= $guardian['is_primary'] ? 'Yes' : 'No' ?></td></tr>
             </table>
             </div>
 
@@ -564,4 +563,5 @@ $listUrl = BASE_URL . '/admin/student_records.php' . ($listParameters ? '?' . ht
 </section>
 
     </div>
+</div>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

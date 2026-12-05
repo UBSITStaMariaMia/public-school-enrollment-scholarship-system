@@ -1300,7 +1300,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <div class="records-profile-edit">
-            <a class="button button-outline" href="<?= BASE_URL ?>/registrar/student_profile.php?student_id=<?= (int) $selectedStudentId ?>&amp;edit=1">Edit Profile</a>
+            <a class="button button-outline" href="<?= BASE_URL ?>/registrar/student_profile.php?<?= e(http_build_query($studentRecordQuery + ['edit' => 1])) ?>">Edit Profile</a>
         </div>
     </section>
 

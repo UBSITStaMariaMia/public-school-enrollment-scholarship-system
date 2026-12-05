@@ -1,6 +1,7 @@
 
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/portal_account_number.php';
 
 if (current_user()) {
     exit('Please log out before using this setup page.');
@@ -46,20 +47,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$adminExists) {
             } else {
                 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-                $insert = $pdo->prepare(
-                    "INSERT INTO users
-                    (role_id, username, email, password_hash, account_status)
-                    VALUES (1, :username, :email, :password_hash, 'Active')"
-                );
+                try {
+                    $pdo->beginTransaction();
+                    $accountNumber = issue_portal_account_number($pdo);
+                    $insert = $pdo->prepare(
+                        "INSERT INTO users
+                        (role_id, username, email, account_number, password_hash, account_status)
+                        VALUES (1, :username, :email, :account_number, :password_hash, 'Active')"
+                    );
+                    $insert->execute([
+                        'username' => $username,
+                        'email' => $email,
+                        'account_number' => $accountNumber,
+                        'password_hash' => $passwordHash
+                    ]);
+                    $pdo->commit();
 
-                $insert->execute([
-                    'username' => $username,
-                    'email' => $email,
-                    'password_hash' => $passwordHash
-                ]);
-
-                $success = 'System Administrator account created successfully.';
-                $adminExists = true;
+                    $success = 'System Administrator account created successfully.';
+                    $adminExists = true;
+                } catch (PDOException $exception) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    error_log('Administrator setup: ' . $exception->getMessage());
+                    $error = 'Unable to create the administrator account. Please try again.';
+                }
             }
         }
     }

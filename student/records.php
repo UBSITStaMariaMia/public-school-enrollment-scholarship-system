@@ -115,12 +115,6 @@ require_once __DIR__ . '/../includes/header.php';
 
 
 
-<div class="portal-back-row">
-    <a href="<?= BASE_URL ?>/student/dashboard.php"
-    class="portal-back-link">
-    Back to Dashboard
-    </a>
-</div>
 <div class="records-page">
 
 

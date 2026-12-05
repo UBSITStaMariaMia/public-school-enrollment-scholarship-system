@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
 
@@ -58,6 +57,7 @@ $getStaffAccount = function (int $userId) use ($pdo): ?array {
             u.username,
             u.email,
             u.account_status,
+            u.account_number,
             r.role_name
          FROM users u
          INNER JOIN roles r
@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
             }
 
-            $employeeId = trim($_POST['employee_id'] ?? '');
+            $employeeId = $staffAccount['account_number'] ?? trim($_POST['employee_id'] ?? '');
             $firstName = trim($_POST['first_name'] ?? '');
             $middleName = trim($_POST['middle_name'] ?? '');
             $lastName = trim($_POST['last_name'] ?? '');
@@ -505,7 +505,7 @@ $staffQuery = $pdo->query(
         u.email,
         u.account_status,
         r.role_name,
-        sp.employee_id,
+        COALESCE(u.account_number, sp.employee_id) AS employee_id,
         sp.first_name,
         sp.middle_name,
         sp.last_name,
@@ -732,7 +732,8 @@ require_once __DIR__ . '/../includes/header.php';
                         name="employee_id"
                         id="employee_id"
                         maxlength="30"
-                        value="<?= e($selectedStaff['employee_id'] ?? '') ?>"
+                        value="<?= e($selectedStaff['account_number'] ?? $selectedStaff['employee_id'] ?? '') ?>"
+                        <?= $selectedStaff['account_number'] !== null ? 'readonly' : '' ?>
                         placeholder="Enter employee ID"
                         required
                     >

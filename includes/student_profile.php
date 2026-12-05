@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/bootstrap.php';
 
@@ -14,8 +13,10 @@ if (!$canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
 $studentId = $canEdit
     ? filter_var($_GET['student_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
     : null;
-$profilePath = $canEdit ? '/registrar/student_profile.php?student_id=' . $studentId : '/student/profile.php';
-$backPath = $canEdit ? '/registrar/student_records.php?student_id=' . $studentId : '/student/settings.php';
+$recordFilters = array_filter(array_intersect_key($_GET, array_flip(['q', 'grade', 'section', 'page'])), 'is_string');
+$recordQuery = http_build_query(['student_id' => $studentId] + $recordFilters);
+$profilePath = $canEdit ? '/registrar/student_profile.php?' . $recordQuery : '/student/profile.php';
+$backPath = $canEdit ? '/registrar/student_records.php?' . $recordQuery : '/student/settings.php';
 $profileCriteria = $canEdit ? 's.student_id' : 's.user_id';
 $profileKey = $canEdit ? $studentId : (int) current_user()['user_id'];
 $errors = [];
@@ -23,7 +24,7 @@ $success = '';
 
 /* Get student information */
 $studentQuery = $pdo->prepare(
-    'SELECT s.*, u.email
+    'SELECT s.*, u.email, u.account_number
      FROM students s
      INNER JOIN users u ON u.user_id = s.user_id
      WHERE ' . $profileCriteria . ' = :profile_key
@@ -352,6 +353,10 @@ require_once __DIR__ . '/header.php';
 
 
         <h1><?= e($pageTitle) ?></h1>
+
+        <?php if ($student['account_number'] !== null): ?>
+            <p class="muted">Student Number <strong><?= e($student['account_number']) ?></strong></p>
+        <?php endif; ?>
 
         <p class="muted">
             <?= $canEdit

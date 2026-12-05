@@ -18,7 +18,7 @@ $sql = "SELECT
             u.email,
             u.account_status,
             r.role_name,
-            sp.employee_id,
+            COALESCE(u.account_number, sp.employee_id) AS employee_id,
             sp.first_name,
             sp.middle_name,
             sp.last_name,
@@ -52,7 +52,7 @@ if ($search !== '') {
 
     } elseif ($searchBy === 'id') {
 
-        $sql .= " AND sp.employee_id LIKE :search_id";
+        $sql .= " AND COALESCE(u.account_number, sp.employee_id) LIKE :search_id";
 
         $params = ['search_id' => $term];
 

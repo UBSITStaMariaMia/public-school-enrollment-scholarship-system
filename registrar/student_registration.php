@@ -1,6 +1,6 @@
-
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_account_number.php';
 
 require_role('School Registrar');
 
@@ -88,7 +88,7 @@ $values = [
     'guardian_address' => ''
 ];
 
-$temporaryPassword = '';
+$studentNumber = '';
 
 // Philippine Statistics Authority PSGC: https://psa.gov.ph/classification/psgc
 $addressLocations = json_decode(
@@ -544,21 +544,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
             }
 
-            $temporaryPassword = 'bcnhs1916';
-            $passwordHash = password_hash($temporaryPassword, PASSWORD_DEFAULT);
+            $studentNumber = issue_portal_account_number($pdo);
+            $passwordHash = password_hash($studentNumber, PASSWORD_DEFAULT);
 
             // Insert user account.
             $userStatement = $pdo->prepare(
                 'INSERT INTO users
-                    (role_id, username, email, password_hash, must_change_password)
+                    (role_id, username, email, account_number, password_hash, must_change_password)
                  VALUES
-                    (:role_id, :username, :email, :password_hash, 1)'
+                    (:role_id, :username, :email, :account_number, :password_hash, 1)'
             );
 
             $userStatement->execute([
                 'role_id' => $roleId,
                 'username' => $generatedUsername,
                 'email' => $values['email'],
+                'account_number' => $studentNumber,
                 'password_hash' => $passwordHash
             ]);
 
@@ -760,8 +761,8 @@ require_once __DIR__ . '/../includes/header.php';
             <dd><?= e($registeredStudentName) ?></dd>
             <dt>Username</dt>
             <dd><strong><?= e($generatedUsername) ?></strong></dd>
-            <dt>Temporary Password</dt>
-            <dd><code><?= e($temporaryPassword) ?></code></dd>
+            <dt>Student Number and Temporary Password</dt>
+            <dd><code><?= e($studentNumber) ?></code></dd>
         </dl>
         <p>Give these login details privately to the student. They must change their password at first login.</p>
         <p>After signing in, the student can open New Enrollment and select the grade level they want to enroll in.</p>

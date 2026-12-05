@@ -247,6 +247,28 @@ a:hover {
 
 /* FORM CARDS */
 
+.student-information-page {
+    width: 100%;
+    min-width: 0;
+}
+
+.student-information-page .form-card {
+    width: 100%;
+    max-width: none;
+}
+
+.portal-layout .page-container table.student-information-fields {
+    table-layout: fixed;
+}
+
+.student-information-fields th[scope="row"] {
+    width: 35%;
+}
+
+.student-information-fields :is(th, td) {
+    overflow-wrap: anywhere;
+}
+
 .form-card {
     max-width: 900px;
     margin: 0 auto 18px;

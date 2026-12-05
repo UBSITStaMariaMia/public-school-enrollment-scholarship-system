@@ -1,6 +1,6 @@
-
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/portal_account_number.php';
 require_once __DIR__ . '/../includes/portal_dialog_response.php';
 
 require_role('System Administrator');
@@ -115,16 +115,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $username = $base . $suffix;
                     }
 
-                    $employeeId = 'BCNHS-' . strtoupper(bin2hex(random_bytes(8)));
                     $pdo->beginTransaction();
+                    $employeeId = issue_portal_account_number($pdo);
+                    $temporaryPassword = $roleName === 'Teacher' ? $employeeId : bin2hex(random_bytes(8));
                     $insert = $pdo->prepare("INSERT INTO users
-                        (role_id, username, email, password_hash, account_status, must_change_password)
-                        VALUES (:role, :username, :email, :password, 'Active', 1)");
+                        (role_id, username, email, account_number, password_hash, account_status, must_change_password)
+                        VALUES (:role, :username, :email, :account_number, :password, 'Active', 1)");
                     $insert->execute([
                         'role' => $roleId,
                         'username' => $username,
                         'email' => $email,
-                        'password' => password_hash($employeeId, PASSWORD_DEFAULT),
+                        'account_number' => $employeeId,
+                        'password' => password_hash($temporaryPassword, PASSWORD_DEFAULT),
                     ]);
                     $newUserId = (int) $pdo->lastInsertId();
                     $profile = $pdo->prepare("INSERT INTO staff_profiles
@@ -144,7 +146,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $receipt = bin2hex(random_bytes(16));
                     $receipts = $_SESSION['staff_creation_receipts'] ?? [];
-                    $receipts[$receipt] = ['username' => $username, 'employee_id' => $employeeId];
+                    $receipts[$receipt] = [
+                        'username' => $username,
+                        'employee_id' => $employeeId,
+                        'temporary_password' => $temporaryPassword,
+                    ];
                     $_SESSION['staff_creation_receipts'] = array_slice($receipts, -5, null, true);
                     portal_dialog_redirect('/admin/user_management.php?' . http_build_query($listQuery + ['created' => $receipt]));
                 } catch (PDOException $exception) {
@@ -158,6 +164,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $errors[] = 'Unable to create the account. Please try again.';
                     }
                 } catch (RuntimeException $exception) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
                     $errors[] = $exception->getMessage();
                 }
             }
@@ -565,15 +574,22 @@ require_once __DIR__ . '/../includes/header.php';
             <dt>Username</dt>
             <dd><?= e($createdAccount['username']) ?></dd>
         </div>
+        <?php $receiptPassword = $createdAccount['temporary_password'] ?? $createdAccount['employee_id']; ?>
         <div>
-            <dt>Staff ID and temporary password</dt>
+            <dt><?= $receiptPassword === $createdAccount['employee_id'] ? 'Staff ID and Temporary Password' : 'Staff ID' ?></dt>
             <dd><?= e($createdAccount['employee_id']) ?></dd>
         </div>
+        <?php if ($receiptPassword !== $createdAccount['employee_id']): ?>
+            <div>
+                <dt>Temporary Password</dt>
+                <dd><?= e($receiptPassword) ?></dd>
+            </div>
+        <?php endif; ?>
     </dl>
     <p>Give these details privately to the staff member.</p>
     <div class="form-actions">
         <a class="button button-primary" href="<?= e($listUrl) ?>">Return to Staff Accounts</a>
-        <a class="button button-outline" href="<?= e($listUrl . ($listQuery ? '&' : '?') . 'new=1') ?>">Add Another Staff Account</a>
+        <a class="button button-outline" href="<?= e($listUrl . ($listQuery ? '&' : '?') . 'new=1') ?>" data-portal-dialog="Create Staff Account">Add Another Staff Account</a>
     </div>
 </section>
 <?php else: ?>
@@ -790,7 +806,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             </div>
 
-            <p class="muted">The portal generates a username from the last name and first initial, such as benny_p, and creates an employee ID. The employee ID is the temporary password and must be changed at first sign-in.</p>
+            <p class="muted">The portal generates the username, employee ID, and temporary password. Teachers use their employee ID at first sign-in. All staff must change the temporary password.</p>
             <div class="form-actions">
                 <button type="submit" class="button button-primary">
                     Create Staff Account
@@ -968,6 +984,6 @@ require_once __DIR__ . '/../includes/header.php';
 </section>
 
 <?php endif; ?>
-<?php $usePortalDialog = !$showAccountForm && !$createdAccount; ?>
+<?php $usePortalDialog = !$showAccountForm; ?>
 <script src="<?= BASE_URL ?>/assets/js/staff_account_form.js?v=1" defer></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
