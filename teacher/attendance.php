@@ -14,7 +14,6 @@ $sectionId = filter_var($input['section'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $subjectId = filter_var($input['subject'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 $attendanceDate = $input['date'] ?? $today;
 $error = '';
-$savedCount = filter_var($_GET['saved'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
 $sectionsQuery = $pdo->prepare(
     "SELECT a.assignment_id, sec.section_id, sec.section_name, sec.grade_level_id, gl.grade_level,
             y.school_year_id, y.school_year, y.start_date, y.end_date
@@ -22,14 +21,14 @@ $sectionsQuery = $pdo->prepare(
      JOIN sections sec ON sec.section_id = a.section_id AND sec.school_year_id = a.school_year_id
      JOIN grade_levels gl ON gl.grade_level_id = sec.grade_level_id
      JOIN school_years y ON y.school_year_id = sec.school_year_id AND y.status = 'Active'
-     WHERE a.teacher_user_id = :teacher ORDER BY gl.grade_level, sec.section_name"
+     WHERE a.teacher_user_id = :teacher AND sec.section_id = :section"
 );
-$sectionsQuery->execute(['teacher' => $teacherId]);
-$sections = array_column($sectionsQuery->fetchAll(), null, 'section_id');
-if (!$isPost && !$sectionId && $sections) {
-    $sectionId = (int) array_key_first($sections);
+$sectionsQuery->execute(['teacher' => $teacherId, 'section' => $sectionId]);
+$section = $sectionsQuery->fetch();
+if (!$section) {
+    redirect('/teacher/my_sections.php');
 }
-$section = $sections[$sectionId] ?? null;
+$classPath = '/teacher/student_records.php?section=' . $sectionId;
 $subjects = [];
 if ($section) {
     $allowedSubjects = $pdo->prepare(
@@ -132,9 +131,8 @@ if ($isPost) {
                 }
                 $pdo->commit();
             }
-            redirect('/teacher/attendance.php?' . http_build_query([
-                'section' => $sectionId, 'subject' => $subjectId, 'date' => $attendanceDate, 'saved' => $written ?? 0,
-            ]));
+            $_SESSION['records_success'] = ($written ?? 0) > 0 ? 'Attendance saved successfully.' : 'Attendance is up to date.';
+            redirect($classPath);
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             error_log('Save class attendance: ' . $exception->getMessage());
@@ -150,29 +148,17 @@ $pageTitle = 'Class Attendance';
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="portal-back-row">
-    <a class="portal-back-link" href="<?= BASE_URL ?>/teacher/student_records.php">Back to Grades and Attendance</a>
+    <a class="portal-back-link" href="<?= e(BASE_URL . $classPath) ?>">Back to Class</a>
 </div>
 <section class="form-card form-card-wide">
     <h1>Class Attendance</h1>
+    <p>Grade <?= (int) $section['grade_level'] ?> · <?= e($section['section_name']) ?></p>
     <?php if ($error !== ''): ?>
         <p class="error-message" role="alert"><?= e($error) ?></p>
-    <?php elseif ($savedCount !== false): ?>
-        <p class="success-message" role="status"><?= $savedCount ? "Attendance saved for $savedCount " . ($savedCount === 1 ? 'student.' : 'students.') : 'Attendance is up to date.' ?></p>
     <?php endif; ?>
 
-    <?php if (!$sections): ?>
-        <p>You have no assigned sections for the active school year.</p>
-    <?php else: ?>
         <form method="get" class="portal-form-toolbar">
-            <label>Section
-                <select name="section" required>
-                    <?php foreach ($sections as $option): ?>
-                        <option value="<?= (int) $option['section_id'] ?>" <?= $sectionId === (int) $option['section_id'] ? 'selected' : '' ?>>
-                            Grade <?= (int) $option['grade_level'] ?> · <?= e($option['section_name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
+            <input type="hidden" name="section" value="<?= $sectionId ?>">
             <label>Subject
                 <select name="subject">
                     <?php if (!$subjects): ?><option value="">No subjects in this section</option><?php endif; ?>
@@ -183,10 +169,12 @@ require __DIR__ . '/../includes/header.php';
             </label>
             <label>Date
                 <input type="date" name="date" min="<?= e($firstDate) ?>" max="<?= e($lastDate) ?>"
-                       value="<?= e(is_string($attendanceDate) ? $attendanceDate : '') ?>" required>
+                       value="<?= e(is_string($attendanceDate) ? $attendanceDate : '') ?>"
+                       <?= !$isPost && !isset($_GET['date']) ? 'data-default-device-date' : '' ?> required>
             </label>
             <button type="submit" class="button button-outline">Load Class</button>
         </form>
+        <p class="muted" data-attendance-device-clock hidden></p>
 
         <?php if ($section && !$validDate): ?>
             <p class="muted">Choose a school date up to today.</p>
@@ -201,9 +189,9 @@ require __DIR__ . '/../includes/header.php';
                 <input type="hidden" name="subject" value="<?= $subjectId ?>">
                 <input type="hidden" name="date" value="<?= e($attendanceDate) ?>">
                 <div class="portal-list-toolbar">
-                    <h2><?= e($section['section_name']) ?> · <?= e($subjects[$subjectId]) ?></h2>
-                    <button type="button" class="button button-outline" data-mark-unrecorded hidden>Mark Unrecorded Present</button>
+                    <h2>Grade <?= (int) $section['grade_level'] ?> · <?= e($section['section_name']) ?> · <?= e($subjects[$subjectId]) ?></h2>
                 </div>
+                <p class="muted"><?= e($dateValue->format('j F Y')) ?> · School year <?= e($section['school_year']) ?></p>
                 <div class="table-responsive">
                     <table class="portal-row-table" aria-label="Class attendance roster">
                         <thead><tr><th scope="col">Student</th><th scope="col">Attendance</th></tr></thead>
@@ -233,11 +221,10 @@ require __DIR__ . '/../includes/header.php';
                         </tbody>
                     </table>
                 </div>
-                <p class="muted">Students without a selection stay unrecorded.</p>
-                <div class="form-actions"><button type="submit" class="button button-primary">Save Attendance</button></div>
+                <p class="muted">Unmarked students stay unrecorded.</p>
+                <div class="form-actions record-entry-actions"><button type="submit" class="button button-primary">Save Attendance</button></div>
             </form>
-            <script src="<?= BASE_URL ?>/assets/js/teacher_attendance.js" defer></script>
         <?php endif; ?>
-    <?php endif; ?>
 </section>
+<script src="<?= BASE_URL ?>/assets/js/teacher_attendance.js?v=2" defer></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

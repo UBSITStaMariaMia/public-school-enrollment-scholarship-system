@@ -23,9 +23,9 @@ $sections = $query->fetchAll();
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/teacher_roster.css?v=2">
-<section class="form-card" data-live-region="Assigned sections">
+<section class="form-card">
     <h1>My Assigned Sections</h1>
+    <div data-live-region="Assigned sections">
     <?php if (!$sections): ?>
         <p>You have no assigned sections for the active school year.</p>
     <?php else: ?>
@@ -49,33 +49,16 @@ require __DIR__ . '/../includes/header.php';
                             <td><?= e($section['school_year']) ?></td>
                             <td><?= e($section['assigned_subjects'] ?: 'General section assignment') ?></td>
                             <td class="portal-table-number"><?= (int) $section['student_count'] ?></td>
-                            <td class="portal-table-action-column"><a class="button button-outline" data-teacher-roster
-                                   href="<?= BASE_URL ?>/teacher/class_roster.php?section=<?= (int) $section['section_id'] ?>">View roster</a></td>
+                            <td class="portal-table-action-column">
+                                <a class="button button-outline"
+                                   href="<?= BASE_URL ?>/teacher/student_records.php?section=<?= (int) $section['section_id'] ?>">View Class</a>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
     <?php endif; ?>
+    </div>
 </section>
-    <dialog id="teacher-roster-dialog" aria-labelledby="teacher-roster-title">
-        <div class="teacher-roster-toolbar">
-            <h2 id="teacher-roster-title">Class Roster</h2>
-            <div class="teacher-roster-tools">
-                <button type="button" class="button button-outline report-export-icon" data-roster-print
-                        aria-label="Print class roster" title="Print class roster" disabled>
-                    <?php require __DIR__ . '/../includes/print_icon.php'; ?>
-                </button>
-                <div class="teacher-roster-zoom" role="group" aria-label="Zoom">
-                    <button type="button" class="button button-outline" data-roster-zoom-out aria-label="Zoom out" disabled>−</button>
-                    <output aria-live="polite" aria-label="Zoom level">100%</output>
-                    <button type="button" class="button button-outline" data-roster-zoom-in aria-label="Zoom in" disabled>+</button>
-                </div>
-            </div>
-            <button type="button" class="button button-outline" data-roster-close autofocus>Close</button>
-        </div>
-        <p class="teacher-roster-loading" role="status" hidden>Loading roster…</p>
-        <iframe title="Class Roster document" hidden></iframe>
-    </dialog>
-    <script src="<?= BASE_URL ?>/assets/js/teacher_roster.js?v=2" defer></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

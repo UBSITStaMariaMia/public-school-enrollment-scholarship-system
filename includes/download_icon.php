@@ -1,0 +1,3 @@
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v4h16v-4"/>
+</svg>

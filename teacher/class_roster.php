@@ -66,7 +66,7 @@ $embedded = ($_GET['embedded'] ?? '') === '1';
     <?php if (!$embedded): ?>
         <nav class="report-actions" aria-label="Document actions">
             <a class="portal-back-link" href="<?= BASE_URL ?>/teacher/my_sections.php">Back to assigned sections</a>
-            <button type="button" class="report-print-icon" onclick="window.print()" aria-label="Print class roster" title="Print class roster">
+            <button type="button" class="report-export-icon" onclick="window.print()" aria-label="Print class roster" title="Print class roster">
                 <?php require __DIR__ . '/../includes/print_icon.php'; ?>
             </button>
         </nav>

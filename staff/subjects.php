@@ -16,6 +16,7 @@ if (!is_portal_live_refresh()) {
 $isTeacher = $user['role_name'] === 'Teacher';
 $subjectPath = $isTeacher ? '/teacher/subjects.php' : '/staff/subjects.php';
 $error = '';
+$subjectStatuses = ['Enrolled', 'Dropped', 'Completed'];
 
 $activeSchoolYear = $pdo->query(
     "SELECT school_year_id, school_year
@@ -38,13 +39,13 @@ if ($isTeacher) {
         INNER JOIN teacher_section_assignments a ON a.section_id = sec.section_id AND a.school_year_id = sec.school_year_id";
     $studentGradeColumn = 'sec.grade_level_id';
     $studentSectionColumn = 'sec.section_id';
-    $assignmentSql = 'a.teacher_user_id = :teacher AND a.school_year_id = :assignment_year';
+    $assignmentSql = 'a.teacher_user_id = :teacher AND a.school_year_id = :assignment_year AND s.archived_at IS NULL';
     $assignmentParams = [
         'teacher' => $user['user_id'],
         'assignment_year' => $activeSchoolYear['school_year_id'] ?? 0,
     ];
     $sectionQuery = $pdo->prepare(
-        'SELECT sec.section_id, sec.section_name, sec.grade_level_id, g.grade_level
+        'SELECT a.assignment_id, sec.section_id, sec.section_name, sec.grade_level_id, g.grade_level
          FROM teacher_section_assignments a
          JOIN sections sec ON sec.section_id = a.section_id AND sec.school_year_id = a.school_year_id
          JOIN grade_levels g ON g.grade_level_id = sec.grade_level_id
@@ -223,16 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $newStatus = $_POST['enrollment_status'] ?? '';
 
-                    $allowedStatuses = [
-                        'Enrolled',
-                        'Dropped',
-                        'Completed'
-                    ];
-
-                    if (
-                        !$assignmentId ||
-                        !in_array($newStatus, $allowedStatuses, true)
-                    ) {
+                    if (!$assignmentId || !in_array($newStatus, $subjectStatuses, true)) {
                         throw new RuntimeException(
                             'Invalid assignment or status.'
                         );
@@ -372,40 +364,76 @@ if ($selectedStudentId) {
 
 $currentSection = null;
 $sectionSubjects = [];
-if ($isTeacher && $teacherSections) {
+$viewedSubject = null;
+$subjectStudents = [];
+if ($isTeacher) {
     $studentsById = array_column($students, null, 'student_id');
     $studentSection = $selectedStudent ? $studentsById[$selectedStudentId]['section_id'] ?? null : null;
     $requestedSection = filter_var($_GET['section'] ?? null, FILTER_VALIDATE_INT);
-    $currentSection = $teacherSections[$studentSection ?? $requestedSection] ?? reset($teacherSections);
+    $currentSection = $teacherSections[$studentSection ?? $requestedSection] ?? null;
+    if (!$currentSection) {
+        redirect('/teacher/my_sections.php');
+    }
     $currentSectionId = (int) $currentSection['section_id'];
-    $students = array_values(array_filter($students, static fn (array $student): bool => (int) $student['section_id'] === $currentSectionId));
+    $classSubjectsPath = $subjectPath . '?section=' . $currentSectionId;
+    $classPagePath = '/teacher/student_records.php?section=' . $currentSectionId;
+    $pageTitle = $selectedStudent ? 'Manage Student Subjects' : 'Class Subjects';
 
     if (!$selectedStudent) {
         $sectionCatalog = $pdo->prepare(
-            "SELECT sub.subject_code, sub.subject_name, COUNT(DISTINCT sse.student_id) AS enrolled_count
+            "SELECT sub.subject_id, sub.subject_code, sub.subject_name, COUNT(DISTINCT member.student_id) AS enrolled_count
              FROM subjects sub
-             LEFT JOIN ($rosterSql) roster ON roster.section_id = :section AND roster.school_year_id = :year
-             LEFT JOIN student_subject_enrollments sse ON sse.student_id = roster.student_id
-                AND sse.school_year_id = roster.school_year_id AND sse.subject_id = sub.subject_id AND sse.enrollment_status = 'Enrolled'
+             LEFT JOIN student_subject_enrollments enrolled ON enrolled.subject_id = sub.subject_id
+                AND enrolled.school_year_id = :year AND enrolled.enrollment_status = 'Enrolled'
+             LEFT JOIN ($rosterSql) roster ON roster.student_id = enrolled.student_id
+                AND roster.school_year_id = enrolled.school_year_id AND roster.section_id = :section
+             LEFT JOIN students member ON member.student_id = roster.student_id AND member.archived_at IS NULL
              WHERE sub.grade_level_id = :grade
+               AND (NOT EXISTS (SELECT 1 FROM teacher_assignment_subjects WHERE assignment_id = :scope)
+                    OR EXISTS (SELECT 1 FROM teacher_assignment_subjects WHERE assignment_id = :assignment AND subject_id = sub.subject_id))
              GROUP BY sub.subject_id, sub.subject_code, sub.subject_name
              ORDER BY sub.subject_name"
         );
-        $sectionCatalog->execute(['section' => $currentSectionId, 'year' => $assignmentParams['assignment_year'], 'grade' => $currentSection['grade_level_id']]);
-        $sectionSubjects = $sectionCatalog->fetchAll();
+        $sectionCatalog->execute([
+            'section' => $currentSectionId, 'year' => $assignmentParams['assignment_year'],
+            'grade' => $currentSection['grade_level_id'],
+            'scope' => $currentSection['assignment_id'], 'assignment' => $currentSection['assignment_id'],
+        ]);
+        $sectionSubjects = array_column($sectionCatalog->fetchAll(), null, 'subject_id');
+        $requestedSubject = filter_var($_GET['subject_id'] ?? null, FILTER_VALIDATE_INT);
+        $viewedSubject = $sectionSubjects[$requestedSubject] ?? null;
+        if ($requestedSubject && !$viewedSubject) {
+            redirect($classSubjectsPath);
+        }
+        if ($viewedSubject) {
+            $members = $pdo->prepare(
+                'SELECT student_id FROM student_subject_enrollments
+                 WHERE subject_id = :subject AND school_year_id = :year AND enrollment_status = "Enrolled"'
+            );
+            $members->execute(['subject' => $requestedSubject, 'year' => $assignmentParams['assignment_year']]);
+            $enrolledIds = array_fill_keys($members->fetchAll(PDO::FETCH_COLUMN), true);
+            $subjectStudents = array_filter($studentsById, static fn (array $student): bool =>
+                (int) $student['section_id'] === $currentSectionId && isset($enrolledIds[$student['student_id']]));
+        }
     }
 }
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<?php if ($currentSection && $selectedStudent): ?>
+<?php if ($currentSection): ?>
     <div class="portal-back-row">
-        <a class="portal-back-link" href="<?= BASE_URL . $subjectPath ?>?section=<?= $currentSectionId ?>">Back to Section Subjects</a>
+        <?php if ($selectedStudent): ?>
+            <a class="portal-back-link" href="<?= BASE_URL ?>/teacher/grade_student.php?section=<?= $currentSectionId ?>&amp;student_id=<?= (int) $selectedStudent['student_id'] ?>">Back to Student Record</a>
+        <?php elseif ($viewedSubject): ?>
+            <a class="portal-back-link" href="<?= e(BASE_URL . $classSubjectsPath) ?>">Back to Class Subjects</a>
+        <?php else: ?>
+            <a class="portal-back-link" href="<?= e(BASE_URL . $classPagePath) ?>">Back to Class</a>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 <section class="form-card subject-management-card">
-    <h1>Subject Management</h1>
+    <h1><?= e($pageTitle) ?></h1>
 
     <?php if ($success): ?>
         <p class="alert alert-success" role="status"><?= e($success) ?></p>
@@ -427,45 +455,68 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <?php if ($currentSection && !$selectedStudent): ?>
-        <?php if (count($teacherSections) > 1): ?>
-            <form method="get" class="portal-form-toolbar">
-                <label>Section
-                    <select name="section">
-                        <?php foreach ($teacherSections as $section): ?>
-                            <option value="<?= (int) $section['section_id'] ?>" <?= $currentSectionId === (int) $section['section_id'] ? 'selected' : '' ?>>
-                                Grade <?= (int) $section['grade_level'] ?> · <?= e($section['section_name']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
-                <button type="submit" class="button button-outline">View Section</button>
-            </form>
+        <p class="muted">Grade <?= (int) $currentSection['grade_level'] ?> · <?= e($currentSection['section_name']) ?></p>
+        <?php if ($viewedSubject): ?>
+            <div data-live-region="Subject roster">
+                <h2><?= e($viewedSubject['subject_name']) ?></h2>
+                <?php if ($subjectStudents): ?>
+                    <div class="table-responsive">
+                        <table class="portal-row-table" aria-label="Students enrolled in this subject">
+                            <thead><tr><th scope="col">Student</th><th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th></tr></thead>
+                            <tbody>
+                                <?php foreach ($subjectStudents as $student): ?>
+                                    <tr>
+                                        <th scope="row"><?= e($student['last_name'] . ', ' . trim($student['first_name'] . ' ' . ($student['middle_name'] ?? ''))) ?></th>
+                                        <td class="portal-table-action-column">
+                                            <a class="button button-outline" href="<?= BASE_URL ?>/teacher/grade_student.php?section=<?= $currentSectionId ?>&amp;student_id=<?= (int) $student['student_id'] ?>">Open Student Record</a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <p>No students are enrolled in this subject.</p>
+                <?php endif; ?>
+            </div>
+        <?php else: ?>
+            <div data-live-region="Section subjects">
+                <?php if (!$sectionSubjects): ?>
+                    <p class="muted">No subjects are assigned for this class.</p>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="portal-row-table" aria-label="Section subjects">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Subject Code</th>
+                                    <th scope="col">Subject</th>
+                                    <th scope="col" class="portal-table-number">Students Enrolled</th>
+                                    <th scope="col" class="portal-table-action-column"><span class="portal-visually-hidden">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($sectionSubjects as $sectionSubject): ?>
+                                    <tr>
+                                        <td><?= e($sectionSubject['subject_code']) ?></td>
+                                        <th scope="row"><?= e($sectionSubject['subject_name']) ?></th>
+                                        <td class="portal-table-number"><?= (int) $sectionSubject['enrolled_count'] ?></td>
+                                        <td class="portal-table-action-column">
+                                            <a class="button button-outline" href="<?= e(BASE_URL . $classSubjectsPath) ?>&amp;subject_id=<?= (int) $sectionSubject['subject_id'] ?>">View Students</a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
-        <div data-live-region="Section subjects">
-            <h2>Grade <?= (int) $currentSection['grade_level'] ?> · <?= e($currentSection['section_name']) ?> Subjects</h2>
-            <?php if (!$sectionSubjects): ?>
-                <p class="muted">No subjects are configured for this grade.</p>
-            <?php else: ?>
-                <div class="table-responsive">
-                    <table class="portal-row-table" aria-label="Section subjects">
-                        <thead><tr><th scope="col">Subject Code</th><th scope="col">Subject</th><th scope="col" class="portal-table-number">Students Enrolled</th></tr></thead>
-                        <tbody>
-                            <?php foreach ($sectionSubjects as $sectionSubject): ?>
-                                <tr><td><?= e($sectionSubject['subject_code']) ?></td><td><?= e($sectionSubject['subject_name']) ?></td>
-                                    <td class="portal-table-number"><?= (int) $sectionSubject['enrolled_count'] ?></td></tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            <?php endif; ?>
-        </div>
-    <?php endif; ?>
-
-    <div data-live-region="Subject student options" class="<?= $currentSection && !$selectedStudent ? 'section-student-subjects' : '' ?>">
+    <?php elseif (!$isTeacher): ?>
+    <div data-live-region="Subject student options" >
     <?php if (!$students): ?>
         <p><?= $isTeacher && !$currentSection ? 'You have no assigned sections for this school year.' : 'No students are available for subject management.' ?></p>
     <?php else: ?>
-    <form method="get" class="<?= $isTeacher ? 'portal-form-toolbar' : 'student-selection-form' ?>">
+    <form method="get" class="portal-form-toolbar">
         <?php if ($currentSection): ?>
             <input type="hidden" name="section" value="<?= $currentSectionId ?>">
         <?php endif; ?>
@@ -492,6 +543,7 @@ require_once __DIR__ . '/../includes/header.php';
     </form>
     <?php endif; ?>
     </div>
+    <?php endif; ?>
 </section>
 
 <?php if ($selectedStudent): ?>
@@ -568,7 +620,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endforeach; ?>
                     </div>
 
-                    <div class="form-actions">
+                    <div class="form-actions record-entry-actions">
                         <button type="submit" class="button button-primary">Assign Selected Subjects</button>
                     </div>
                 </form>
@@ -590,13 +642,13 @@ require_once __DIR__ . '/../includes/header.php';
 
         <?php if ($assignments): ?>
             <div class="table-container subject-table-container">
-                <table class="subject-assignment-table">
+                <table class="portal-row-table">
                     <thead>
                         <tr>
-                            <th>Subject Code</th>
-                            <th>Subject Name</th>
-                            <th>Current Status</th>
-                            <th>Manage Status</th>
+                            <th scope="col">Subject Code</th>
+                            <th scope="col">Subject Name</th>
+                            <th scope="col">Current Status</th>
+                            <th scope="col" class="subject-status-cell">Manage Status</th>
                         </tr>
                     </thead>
 
@@ -615,8 +667,8 @@ require_once __DIR__ . '/../includes/header.php';
                                     </span>
                                 </td>
 
-                                <td>
-                                    <form method="POST" class="subject-status-form">
+                                <td class="subject-status-cell">
+                                    <form method="post" class="portal-form-toolbar subject-status-form">
                                         <input type="hidden" name="csrf_token"
                                                value="<?= e(csrf_token()) ?>">
 
@@ -629,33 +681,14 @@ require_once __DIR__ . '/../includes/header.php';
                                         <input type="hidden" name="assignment_id"
                                                value="<?= (int) $assignment['subject_enrollment_id'] ?>">
 
-                                        <div class="subject-status-controls">
-                                            <select
-                                                name="enrollment_status"
-                                                class="subject-status-select"
-                                                required>
-                                                <option value="Enrolled"
-                                                    <?= $assignment['enrollment_status'] === 'Enrolled' ? 'selected' : '' ?>>
-                                                    Enrolled
+                                        <select name="enrollment_status" aria-label="Enrollment status for <?= e($assignment['subject_name']) ?>" required>
+                                            <?php foreach ($subjectStatuses as $status): ?>
+                                                <option value="<?= e($status) ?>" <?= $assignment['enrollment_status'] === $status ? 'selected' : '' ?>>
+                                                    <?= e($status) ?>
                                                 </option>
-
-                                                <option value="Dropped"
-                                                    <?= $assignment['enrollment_status'] === 'Dropped' ? 'selected' : '' ?>>
-                                                    Dropped
-                                                </option>
-
-                                                <option value="Completed"
-                                                    <?= $assignment['enrollment_status'] === 'Completed' ? 'selected' : '' ?>>
-                                                    Completed
-                                                </option>
-                                            </select>
-
-                                            <button
-                                                type="submit"
-                                                class="subject-save-button">
-                                                Save
-                                            </button>
-                                        </div>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button type="submit" class="button button-primary" aria-label="Save status for <?= e($assignment['subject_name']) ?>">Save Status</button>
                                     </form>
                                 </td>
                             </tr>

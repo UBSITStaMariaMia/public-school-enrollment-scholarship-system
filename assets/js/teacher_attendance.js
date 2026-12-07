@@ -1,20 +1,25 @@
 (() => {
-    const button = document.querySelector('[data-mark-unrecorded]');
-    if (!button) return;
+    const date = document.querySelector('[data-default-device-date]');
+    if (date) {
+        const now = new Date();
+        const localDate = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'),
+            String(now.getDate()).padStart(2, '0')].join('-');
 
-    const groups = [...button.form.querySelectorAll('.attendance-status-options')];
-    const unrecorded = () => groups.filter((group) => !group.querySelector('input:checked'));
-    const updateButton = () => {
-        button.disabled = unrecorded().length === 0;
-    };
-
-    button.hidden = false;
-    button.addEventListener('click', () => {
-        for (const group of unrecorded()) {
-            group.querySelector('input[value="Present"]').checked = true;
+        if (localDate !== date.value && localDate >= date.min && localDate <= date.max) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('date', localDate);
+            window.location.replace(url);
+            return;
         }
-        updateButton();
-    });
-    button.form.addEventListener('change', updateButton);
-    updateButton();
+    }
+
+    const clock = document.querySelector('[data-attendance-device-clock]');
+    if (!clock) return;
+    const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+    const showTime = () => {
+        clock.textContent = 'Device time · ' + timeFormat.format(new Date());
+    };
+    showTime();
+    clock.hidden = false;
+    window.setInterval(showTime, 1000);
 })();

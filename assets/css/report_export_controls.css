@@ -1,0 +1,42 @@
+.report-export-icon,
+.report-actions .report-export-icon,
+.portal-layout .page-container .report-export-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 44px;
+    box-sizing: border-box;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid #641b32;
+    border-radius: 8px;
+    background: #fff;
+    color: #641b32;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.report-export-icon:hover,
+.report-actions .report-export-icon:hover,
+.portal-layout .page-container .report-export-icon:hover {
+    background: #f7edf1;
+    color: #641b32;
+    text-decoration: none;
+}
+
+.report-export-icon:focus-visible {
+    outline: 2px solid #641b32;
+    outline-offset: 2px;
+}
+
+.report-export-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}

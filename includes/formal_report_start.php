@@ -25,7 +25,7 @@ if (!empty($formalFilename)) {
 <?php if (empty($formalFilename) && empty($formalHideActions)): ?>
     <nav class="report-actions" aria-label="Document actions">
         <a class="portal-back-link" href="<?= e($formalBackUrl) ?>"><?= e($formalBackLabel ?? 'Back') ?></a>
-        <button type="button" class="report-print-icon" onclick="window.print()" aria-label="Print document" title="Print document">
+        <button type="button" class="report-export-icon" onclick="window.print()" aria-label="Print document" title="Print document">
             <?php require __DIR__ . '/print_icon.php'; ?>
         </button>
     </nav>

@@ -6613,6 +6613,7 @@ body.sidebar-open {
 }
 
 .portal-form-toolbar {
+    --portal-toolbar-control-height: 46px;
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
@@ -6624,6 +6625,125 @@ body.sidebar-open {
     flex: 1 1 10rem;
     min-width: 0;
     margin: 0;
+}
+
+.portal-form-toolbar > :is(.button, select),
+.portal-form-toolbar > :is(label, .form-group) > :is(input:not([type="hidden"]), select) {
+    min-height: var(--portal-toolbar-control-height);
+}
+
+.portal-form-toolbar > .button {
+    max-width: 100%;
+}
+
+.subject-status-cell {
+    width: 17rem;
+}
+
+.portal-form-toolbar.subject-status-form {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 0;
+}
+
+.subject-status-form > select {
+    flex: 0 1 9rem;
+    min-width: 7.5rem;
+}
+
+.portal-form-toolbar.subject-status-form > .button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+@media (width <= 480px) {
+    .portal-form-toolbar.subject-status-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .subject-status-form > select {
+        flex: 0 0 auto;
+    }
+}
+
+.student-attendance-notice {
+    border: 1px solid var(--line);
+    background: var(--surface);
+}
+
+.student-attendance-notice p {
+    margin: 4px 0 0;
+}
+
+.student-record-info {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.student-record-info > div {
+    display: grid;
+    gap: 4px;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f6f7f9;
+    overflow-wrap: anywhere;
+}
+
+.student-record-info span {
+    color: var(--muted);
+}
+
+@media (width < 480px) {
+    .student-record-info {
+        grid-template-columns: 1fr;
+    }
+}
+
+.academic-history-year {
+    margin-block: 12px;
+}
+
+.academic-history-year > summary {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--maroon);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.academic-history-year[open] > summary {
+    margin-bottom: 8px;
+}
+
+.observed-values-section {
+    margin-top: 24px;
+}
+
+.observed-values-section select {
+    min-width: 7.5rem;
+}
+
+.observed-values-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+}
+
+.portal-layout .page-container table .mapeh-component-row th {
+    padding-inline-start: 26px;
+    font-weight: 500;
+}
+
+.grade-card-input {
+    min-width: 5.5rem;
+    max-width: 8rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .record-entry-actions,
@@ -6714,27 +6834,18 @@ body.sidebar-open {
     flex-wrap: wrap;
 }
 
+.portal-layout .page-container .class-record-actions > .button {
+    min-height: 44px;
+    border-radius: 8px;
+}
+
+.portal-layout .page-container .class-record-actions > .button:not(.report-export-icon) {
+    padding-block: 8px;
+}
+
 .report-export-icons {
     justify-content: flex-start;
     gap: 8px;
-}
-
-.report-export-icon {
-    display: inline-grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-}
-
-.report-export-icon svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
 }
 
 /* On-screen portal tables. Standalone report documents have their own stylesheet. */
@@ -7362,8 +7473,12 @@ body.portal-layout {
         border-radius: 14px;
     }
 
+    .portal-layout .portal-form-toolbar {
+        --portal-toolbar-control-height: 42px;
+    }
+
     .portal-layout .page-container .button {
-        min-height: 38px;
+        min-height: var(--portal-toolbar-control-height, 38px);
         padding-block: 8px;
         padding-inline: 16px;
     }

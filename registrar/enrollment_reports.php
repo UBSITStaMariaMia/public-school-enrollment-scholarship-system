@@ -454,12 +454,12 @@ require_once __DIR__ . '/../includes/header.php';
                 <a class="button button-outline report-export-icon"
                    href="?<?= e(http_build_query($reportScope + ['print' => '1'])) ?>" data-print-report target="_blank" rel="noopener"
                    title="Print report" aria-label="Print report">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 11h.01"/></svg>
+                    <?php require __DIR__ . '/../includes/print_icon.php'; ?>
                 </a>
-                <a class="button button-primary report-export-icon"
+                <a class="button button-outline report-export-icon"
                    href="?<?= e(http_build_query($reportScope + ['export' => 'csv'])) ?>"
                    title="Download CSV" aria-label="Download CSV">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v4h16v-4"/></svg>
+                    <?php require __DIR__ . '/../includes/download_icon.php'; ?>
                 </a>
             </div>
         </div>

@@ -5,6 +5,8 @@
     const frame = dialog.querySelector('iframe');
     const loading = dialog.querySelector('.teacher-roster-loading');
     const print = dialog.querySelector('[data-roster-print]');
+    const savePdf = dialog.querySelector('[data-roster-save-pdf]');
+    const pdfHint = dialog.querySelector('#print-pdf-hint');
     const zoomOut = dialog.querySelector('[data-roster-zoom-out]');
     const zoomIn = dialog.querySelector('[data-roster-zoom-in]');
     const zoomLevel = dialog.querySelector('output');
@@ -31,6 +33,8 @@
         zoom = 100;
         applyZoom();
         print.disabled = true;
+        if (savePdf) savePdf.disabled = true;
+        if (pdfHint) pdfHint.hidden = !link.hasAttribute('data-pdf-preview');
         frame.hidden = true;
         loading.hidden = false;
         frame.src = url.href;
@@ -40,7 +44,7 @@
     frame.addEventListener('load', () => {
         if (!dialog.open || frame.contentDocument?.URL === 'about:blank') return;
         const loadedDocument = frame.contentDocument;
-        rosterDocument = loadedDocument?.body?.classList.contains('teacher-roster-document')
+        rosterDocument = loadedDocument?.body?.matches('.teacher-roster-document, .grade-card-document')
             ? loadedDocument
             : null;
         loadedDocument?.addEventListener('keydown', (event) => {
@@ -49,6 +53,7 @@
         loading.hidden = true;
         frame.hidden = false;
         print.disabled = !rosterDocument;
+        if (savePdf) savePdf.disabled = !rosterDocument;
         applyZoom();
     });
 
@@ -66,8 +71,15 @@
         zoom += 10;
         applyZoom();
     });
-    print.addEventListener('click', () => {
+    function printDocument() {
+        if (!rosterDocument) return;
         frame.contentWindow.focus();
         frame.contentWindow.print();
+    }
+
+    print.addEventListener('click', printDocument);
+    savePdf?.addEventListener('click', () => {
+        pdfHint.hidden = false;
+        printDocument();
     });
 })();

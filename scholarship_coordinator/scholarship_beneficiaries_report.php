@@ -367,8 +367,8 @@ if ($printReport || $downloadReport) {
 
         <?php if (!$downloadReport): ?>
             <div class="report-actions">
-                <button type="button" onclick="window.print()">
-                    Print Masterlist
+                <button type="button" class="report-export-icon" onclick="window.print()" aria-label="Print masterlist" title="Print masterlist">
+                    <?php require __DIR__ . '/../includes/print_icon.php'; ?>
                 </button>
             </div>
         <?php endif; ?>
@@ -555,21 +555,6 @@ require_once __DIR__ . '/../includes/header.php';
         align-items: center;
         justify-content: flex-end;
         gap: 8px;
-    }
-
-    .masterlist-icon-button {
-        width: 42px;
-        height: 42px;
-        min-width: 42px;
-        padding: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .masterlist-icon-button svg {
-        display: block;
-        flex-shrink: 0;
     }
 
     .masterlist-stats {
@@ -914,30 +899,22 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <a
                         href="<?= e(BASE_URL) ?>/scholarship_coordinator/scholarship_beneficiaries_report.php?print=1<?= e($reportQuery) ?>"
-                        class="button button-outline masterlist-icon-button"
+                        class="button button-outline report-export-icon"
                         data-print-report target="_blank"
                         rel="noopener"
                         title="Print Scholar Masterlist"
                         aria-label="Print Scholar Masterlist"
                     >
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M6 9V2h12v7"/>
-                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                            <path d="M6 14h12v8H6z"/>
-                        </svg>
+                        <?php require __DIR__ . '/../includes/print_icon.php'; ?>
                     </a>
 
                     <a
                         href="<?= e(BASE_URL) ?>/scholarship_coordinator/scholarship_beneficiaries_report.php?export=csv<?= e($reportQuery) ?>"
-                        class="button button-primary masterlist-icon-button"
+                        class="button button-outline report-export-icon"
                         title="Download Scholar Masterlist CSV"
                         aria-label="Download Scholar Masterlist CSV"
                     >
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                            <path d="m7 10 5 5 5-5"/>
-                            <path d="M12 15V3"/>
-                        </svg>
+                        <?php require __DIR__ . '/../includes/download_icon.php'; ?>
                     </a>
 
                 </div>

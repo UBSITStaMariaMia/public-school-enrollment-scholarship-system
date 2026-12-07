@@ -179,8 +179,11 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="application-actions">
                         <a class="button button-outline portal-record-action"
                            href="<?= BASE_URL ?>/student/enrollment_confirmation.php?application_id=<?= $applicationId ?>">View Enrollment Confirmation</a>
-                        <a class="button button-primary portal-record-action"
-                           href="<?= BASE_URL ?>/student/enrollment_confirmation.php?application_id=<?= $applicationId ?>&amp;download=1">Download Confirmation</a>
+                        <a class="button button-outline report-export-icon"
+                           href="<?= BASE_URL ?>/student/enrollment_confirmation.php?application_id=<?= $applicationId ?>&amp;download=1"
+                           aria-label="Download enrollment confirmation" title="Download enrollment confirmation">
+                            <?php require __DIR__ . '/../includes/download_icon.php'; ?>
+                        </a>
                     </div>
                 <?php endif; ?>
 

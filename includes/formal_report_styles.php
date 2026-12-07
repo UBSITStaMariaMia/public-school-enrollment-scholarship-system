@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/report_export_controls.css?v=1">
 <style>
 @page { size: A4 <?= !empty($formalLandscape) ? 'landscape' : 'portrait' ?>; margin: 14mm; }
 * { box-sizing: border-box; }
@@ -6,8 +7,6 @@ body, table, th, td, button, a { font: 10pt/1.35 Arial, Helvetica, sans-serif; c
 .report-page, .report-actions { width: min(100% - 32px, <?= !empty($formalLandscape) ? '269mm' : '182mm' ?>); margin: 16px auto; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-actions button, .report-actions a { padding: 8px 12px; border: 1px solid #000; background: #fff; color: #000; cursor: pointer; text-decoration: none; }
-.report-actions .report-print-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-color: #641a33; border-radius: 8px; color: #641a33; }
-.report-print-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .report-header { border-bottom: 1px solid #000; text-align: center; padding-bottom: 7pt; margin-bottom: 10pt; }
 .school-name { font-size: 15pt; margin: 0; }
 .school-subtitle, .report-description { margin: 3pt 0; }

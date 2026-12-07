@@ -107,7 +107,9 @@ CREATE TABLE `attendance_records` (
   `attendance_date` date NOT NULL,
   `attendance_status` enum('Present','Absent','Late','Excused') NOT NULL,
   `remarks` text DEFAULT NULL,
-  `recorded_by` int(10) UNSIGNED DEFAULT NULL
+  `recorded_by` int(10) UNSIGNED DEFAULT NULL,
+  `recorded_at` datetime(6) DEFAULT NULL,
+  `student_seen_at` datetime(6) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -1116,6 +1118,30 @@ CREATE TABLE IF NOT EXISTS teacher_assignment_subjects (
     CONSTRAINT fk_assignment_subject_assignment FOREIGN KEY (assignment_id) REFERENCES teacher_section_assignments(assignment_id) ON DELETE CASCADE,
     CONSTRAINT fk_assignment_subject_catalog FOREIGN KEY (subject_id) REFERENCES subjects(subject_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS student_observed_values (
+    student_id INT UNSIGNED NOT NULL,
+    school_year_id INT UNSIGNED NOT NULL,
+    indicator VARCHAR(32) NOT NULL,
+    grading_period VARCHAR(32) NOT NULL,
+    rating ENUM('AO', 'SO', 'RO', 'NO') NOT NULL,
+    PRIMARY KEY (student_id, school_year_id, indicator, grading_period),
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (school_year_id) REFERENCES school_years(school_year_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS mapeh_component_grades (
+    student_id INT UNSIGNED NOT NULL,
+    subject_id INT UNSIGNED NOT NULL,
+    school_year_id INT UNSIGNED NOT NULL,
+    grading_period VARCHAR(32) NOT NULL,
+    component ENUM('music_arts', 'pe_health') NOT NULL,
+    grade DECIMAL(5,2) NOT NULL,
+    PRIMARY KEY (student_id, subject_id, school_year_id, grading_period, component),
+    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (subject_id) REFERENCES subjects(subject_id) ON DELETE CASCADE,
+    FOREIGN KEY (school_year_id) REFERENCES school_years(school_year_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 
 COMMIT;
 

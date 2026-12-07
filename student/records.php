@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('Student');
+require_once __DIR__ . '/../includes/subject_attendance.php';
 
 $user = current_user();
 
@@ -76,6 +77,7 @@ $attendanceStmt = $pdo->prepare("
     SELECT
         a.attendance_date,
         a.attendance_status,
+        a.recorded_at,
         a.remarks,
         s.subject_code,
         s.subject_name
@@ -89,6 +91,17 @@ $attendanceStmt->execute([
     'student_id' => $studentId
 ]);
 $attendance = $attendanceStmt->fetchAll();
+
+if (($_GET['view'] ?? '') === 'attendance' && $attendance && !is_portal_live_refresh()) {
+    $latestRecord = max(array_column($attendance, 'recorded_at'));
+    if ($latestRecord !== null) {
+        $markAttendanceSeen = $pdo->prepare(
+            'UPDATE attendance_records SET student_seen_at = UTC_TIMESTAMP(6)
+             WHERE student_id = :student AND student_seen_at IS NULL AND recorded_at <= :latest'
+        );
+        $markAttendanceSeen->execute(['student' => $studentId, 'latest' => $latestRecord]);
+    }
+}
 
 function record_status_class(string $status): string
 {
@@ -211,7 +224,7 @@ require_once __DIR__ . '/../includes/header.php';
     </section>
 
     <!-- Attendance Records -->
-    <section class="records-card" data-live-region="My attendance">
+    <section id="my-attendance" class="records-card" data-live-region="My attendance">
         <h2>My Attendance</h2>
 
         <?php if ($attendance): ?>
@@ -231,6 +244,9 @@ require_once __DIR__ . '/../includes/header.php';
                             <tr>
                                 <td>
                                     <?= e(date('M d, Y', strtotime($record['attendance_date']))) ?>
+                                    <?php if ($record['recorded_at'] !== null): ?>
+                                        <br><small class="muted">Recorded <?= e(format_attendance_recorded_at($record['recorded_at'])) ?> PHT</small>
+                                    <?php endif; ?>
                                 </td>
 
                                 <td>

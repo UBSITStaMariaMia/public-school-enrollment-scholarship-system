@@ -989,24 +989,6 @@ require_once __DIR__ . '/../includes/header.php';
         flex-wrap: wrap;
     }
 
-    .records-export-icon {
-        display: inline-grid;
-        place-items: center;
-        width: 44px;
-        height: 44px;
-        padding: 0;
-    }
-
-    .records-export-icon svg {
-        width: 20px;
-        height: 20px;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.7;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-    }
-
     .records-export-actions {
         display: flex;
         align-items: center;
@@ -1211,13 +1193,13 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="records-profile-actions">
                 <span class="records-student-status">Active School Year: <?= e($activeSchoolYear['school_year']) ?></span>
                 <div class="records-export-actions">
-                    <a class="button button-outline records-export-icon" href="<?= e($studentDetailUrl . '&record_export=print') ?>"
+                    <a class="button button-outline report-export-icon" href="<?= e($studentDetailUrl . '&record_export=print') ?>"
                        data-print-report target="_blank" rel="noopener" aria-label="Print student record" title="Print student record">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 11h.01"/></svg>
+                        <?php require __DIR__ . '/../includes/print_icon.php'; ?>
                     </a>
-                    <a class="button button-primary records-export-icon" href="<?= e($studentDetailUrl . '&record_export=download') ?>"
+                    <a class="button button-outline report-export-icon" href="<?= e($studentDetailUrl . '&record_export=download') ?>"
                        aria-label="Download student record" title="Download student record">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v4h16v-4"/></svg>
+                        <?php require __DIR__ . '/../includes/download_icon.php'; ?>
                     </a>
                 </div>
             </div>

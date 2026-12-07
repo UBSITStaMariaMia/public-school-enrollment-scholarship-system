@@ -44,8 +44,8 @@ if ($download) {
 
     <?php if (!$download): ?>
         <div class="report-actions">
-            <button type="button" onclick="window.print()">
-                Print Report
+            <button type="button" class="report-export-icon" onclick="window.print()" aria-label="Print report" title="Print report">
+                <?php require __DIR__ . '/../includes/print_icon.php'; ?>
             </button>
         </div>
     <?php endif; ?>
