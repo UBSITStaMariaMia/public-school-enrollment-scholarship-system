@@ -1,11 +1,11 @@
 <?php
 $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
-$searchBy = $_GET['search_by'] ?? 'name';
+$searchBy = $_GET['search_by'] ?? '';
 
 $allowedSearch = ['name', 'lrn', 'username', 'section', 'grade'];
 
 if (!in_array($searchBy, $allowedSearch, true)) {
-    $searchBy = 'name';
+    $searchBy = '';
 }
 
 $gradeFilter = in_array($_GET['grade'] ?? '', ['7', '8', '9', '10'], true) ? $_GET['grade'] : '';
@@ -53,7 +53,7 @@ if ($search !== '') {
     } elseif ($searchBy === 'username') {
         $sql .= " AND u.username LIKE :search";
         $params = ['search' => $term];
-    } elseif ($searchBy === 'name') {
+    } elseif ($searchBy === '' || $searchBy === 'name') {
         $sql .= " AND CONCAT_WS(' ',
                     s.first_name,
                     NULLIF(s.middle_name, ''),

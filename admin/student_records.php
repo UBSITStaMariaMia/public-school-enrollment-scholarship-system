@@ -70,7 +70,7 @@ require_once __DIR__ . '/../includes/header.php';
             $gradeParams = array_replace($recordFilters, ['grade' => $grade]);
             if ($gradeParams['search_by'] === 'grade') {
                 $gradeParams['search'] = '';
-                $gradeParams['search_by'] = 'name';
+                $gradeParams['search_by'] = '';
             }
             ?>
             <a class="button <?= $gradeFilter === $grade ? 'button-primary' : 'button-outline' ?>"
@@ -131,7 +131,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
-                    Filters<?= ($searchBy !== 'name') ? ' (active)' : '' ?>
+                    Filters<?= $searchBy !== '' ? ' (active)' : '' ?>
                 </summary>
                 <div class="table-search-panel">
                     <h3 class="table-search-panel-title">Filter results</h3>

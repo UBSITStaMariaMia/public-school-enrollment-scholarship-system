@@ -1,16 +1,20 @@
 <?php
 $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
-$searchBy = $_GET['search_by'] ?? 'name';
+$searchBy = $_GET['search_by'] ?? '';
 
 $allowedSearch = ['name', 'id', 'role', 'position', 'username'];
 
 if (!in_array($searchBy, $allowedSearch, true)) {
-    $searchBy = 'name';
+    $searchBy = '';
 }
 
 $gradeFilter = in_array($_GET['grade'] ?? '', ['7', '8', '9', '10'], true) ? $_GET['grade'] : '';
 $staffRoles = ['Teacher', 'School Registrar', 'Scholarship Coordinator', 'Enrollment Committee'];
 $roleFilter = $gradeFilter !== '' ? 'Teacher' : (in_array($_GET['role'] ?? '', $staffRoles, true) ? $_GET['role'] : '');
+
+$displayNameSql = "COALESCE(NULLIF(TRIM(CONCAT_WS(' ',
+    sp.first_name, NULLIF(sp.middle_name, ''), sp.last_name
+)), ''), u.username)";
 
 $sql = "SELECT
             u.user_id,
@@ -19,9 +23,7 @@ $sql = "SELECT
             u.account_status,
             r.role_name,
             COALESCE(u.account_number, sp.employee_id) AS employee_id,
-            sp.first_name,
-            sp.middle_name,
-            sp.last_name,
+            $displayNameSql AS display_name,
             sp.position_title,
             sp.department
         FROM users u
@@ -40,13 +42,9 @@ if ($search !== '') {
 
     $term = '%' . $search . '%';
 
-    if ($searchBy === 'name') {
+    if ($searchBy === '' || $searchBy === 'name') {
 
-        $sql .= " AND CONCAT_WS(' ',
-                    sp.first_name,
-                    NULLIF(sp.middle_name, ''),
-                    sp.last_name
-                ) LIKE :search_name";
+        $sql .= " AND $displayNameSql LIKE :search_name";
 
         $params = ['search_name' => $term];
 

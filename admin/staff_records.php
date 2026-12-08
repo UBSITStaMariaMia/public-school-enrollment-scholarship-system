@@ -68,13 +68,13 @@ require_once __DIR__ . '/../includes/header.php';
                     id="search"
                     name="search"
                     value="<?= e($search) ?>"
-                    placeholder="<?= e($searchPrompts[$searchBy]) ?>"
+                    placeholder="<?= e($searchPrompts[$searchBy] ?? $searchPrompts['name']) ?>"
                 >
             </div>
             <?php require __DIR__ . '/../includes/search_button.php'; ?>
             <details class="table-search-disclosure">
                 <summary class="button button-outline">
-                    Filters<?= ($searchBy !== 'name') ? ' (active)' : '' ?>
+                    Filters<?= $searchBy !== '' ? ' (active)' : '' ?>
                 </summary>
                 <div class="table-search-panel">
                     <h3 class="table-search-panel-title">Filter results</h3>
@@ -194,15 +194,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                             <td>
 
-                                <?php
-                                $fullName = trim(
-                                    ($member['first_name'] ?? '') . ' ' .
-                                    (!empty($member['middle_name']) ? $member['middle_name'] . ' ' : '') .
-                                    ($member['last_name'] ?? '')
-                                );
-                                ?>
-
-                                <?= e($fullName !== '' ? $fullName : $member['username']) ?>
+                                <?= e($member['display_name']) ?>
 
                             </td>
 

@@ -130,16 +130,6 @@ if ($download) {
 
                 <?php foreach ($staffMembers as $member): ?>
 
-                    <?php
-
-                    $fullName = trim(
-                        ($member['first_name'] ?? '') . ' ' .
-                        (!empty($member['middle_name']) ? $member['middle_name'] . ' ' : '') .
-                        ($member['last_name'] ?? '')
-                    );
-
-                    ?>
-
                     <tr>
 
                         <td>
@@ -147,7 +137,7 @@ if ($download) {
                         </td>
 
                         <td>
-                            <?= e($fullName !== '' ? $fullName : $member['username']) ?>
+                            <?= e($member['display_name']) ?>
                         </td>
 
                         <td>
