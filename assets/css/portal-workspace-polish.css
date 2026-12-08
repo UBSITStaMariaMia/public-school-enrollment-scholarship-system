@@ -1,0 +1,235 @@
+/* Shared screen styles for the authenticated BCNHS workspace. */
+.has-role-sidebar {
+    --maroon: #671e36;
+    --maroon-dark: #4c1428;
+    --ink: #241e23;
+    --muted: #63555d;
+    --surface: #fff;
+    --page: #f8f5f2;
+    --line: #e4dcde;
+    --workspace-wash: #f4e9ed;
+    --workspace-table-head: #f5f1ef;
+    --workspace-border: #a3969d;
+    --workspace-radius: 12px;
+    background: var(--page);
+    color: var(--ink);
+}
+
+.has-role-sidebar ::selection {
+    background: var(--workspace-wash);
+    color: var(--maroon-dark);
+}
+
+.has-role-sidebar > .site-header {
+    border-block-end-color: var(--line);
+}
+
+.has-role-sidebar .site-header .brand {
+    color: var(--maroon-dark);
+}
+
+.has-role-sidebar .main-sidebar {
+    background: var(--surface);
+    border-inline-end-color: var(--line);
+}
+
+.has-role-sidebar .sidebar-identity-text h2 {
+    color: var(--ink);
+}
+
+.has-role-sidebar .sidebar-identity-text p {
+    color: var(--muted);
+}
+
+.has-role-sidebar .main-sidebar-nav .sidebar-nav-link {
+    border-radius: 6px;
+    background-clip: padding-box;
+    font-size: max(12px, .875rem);
+}
+
+.has-role-sidebar .main-sidebar-nav .sidebar-nav-link.active {
+    background-color: var(--workspace-wash);
+    box-shadow: inset 1px 0 var(--maroon);
+    color: var(--maroon-dark);
+}
+
+.has-role-sidebar .main-sidebar-nav .active .portal-announcement-count {
+    background: var(--maroon);
+    color: #fff;
+}
+
+.has-role-sidebar .main-sidebar :is(.sidebar-nav-link, .nav-logout):focus-visible {
+    outline-color: var(--maroon);
+}
+
+.has-role-sidebar .portal-dashboard-heading {
+    min-height: 0;
+    padding: 22px clamp(16px, 3vw, 32px) 24px;
+    margin-block-end: 22px;
+    border: 1px solid var(--line);
+    border-block-start: 3px solid var(--maroon);
+    border-radius: var(--workspace-radius);
+    background: var(--surface);
+    color: var(--maroon-dark);
+}
+
+.has-role-sidebar .portal-dashboard-heading h1 {
+    font-size: 1.9rem;
+    font-weight: 650;
+    line-height: 1.18;
+    letter-spacing: -.022em;
+}
+
+.has-role-sidebar .portal-dashboard-heading p {
+    max-width: 68ch;
+    margin-block-start: 8px;
+    color: var(--muted);
+    font-size: max(14px, 1rem);
+}
+
+.has-role-sidebar .portal-dashboard-role-mark {
+    border-color: var(--line);
+    background: var(--workspace-wash);
+    color: var(--maroon);
+}
+
+.has-role-sidebar .portal-dashboard-links {
+    gap: 1px;
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-radius: var(--workspace-radius);
+    background: var(--line);
+}
+
+.has-role-sidebar .portal-dashboard-link {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-height: 92px;
+    column-gap: 12px;
+    row-gap: 4px;
+    padding: 16px 38px 16px 16px;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.has-role-sidebar .portal-dashboard-card-top {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    margin: 0;
+}
+
+.has-role-sidebar .portal-dashboard-card-top .sidebar-nav-icon {
+    border-radius: 8px;
+    background: var(--workspace-wash);
+    color: var(--maroon);
+}
+
+.has-role-sidebar .portal-dashboard-arrow {
+    position: absolute;
+    inset-block-start: 15px;
+    inset-inline-end: 15px;
+    color: var(--maroon);
+    line-height: 1.4;
+}
+
+.has-role-sidebar .portal-dashboard-link h2 {
+    grid-column: 2;
+    margin: 0;
+    font-size: max(15px, 1rem);
+    font-weight: 650;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.has-role-sidebar .portal-dashboard-link p {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: max(13px, .91rem);
+    line-height: 1.45;
+}
+
+.has-role-sidebar .portal-dashboard-link:is(:hover, :focus-visible) {
+    background: #fbf5f7;
+    color: var(--maroon-dark);
+}
+
+.has-role-sidebar .portal-dashboard-link:focus-visible {
+    outline: 2px solid var(--maroon);
+    outline-offset: -3px;
+}
+
+.has-role-sidebar .page-container .form-card {
+    border-radius: var(--workspace-radius);
+    box-shadow: none;
+}
+
+.has-role-sidebar .page-container .form-card h1 {
+    color: var(--maroon-dark);
+    font-weight: 650;
+    letter-spacing: -.02em;
+    line-height: 1.2;
+}
+
+.has-role-sidebar .page-container .form-grid
+    :is(input, textarea):not(:disabled):not([readonly])::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+.has-role-sidebar .page-container .form-grid > label >
+    :is(input[type="text"], input[type="email"], input[type="password"], input[type="search"], select, textarea) {
+    border-color: var(--workspace-border);
+}
+
+.has-role-sidebar .page-container :is(.button, .btn, .form-grid input, .form-grid select, .form-grid textarea):focus-visible {
+    outline: 2px solid var(--maroon);
+    outline-offset: 2px;
+}
+
+.has-role-sidebar .page-container table > thead > tr > th {
+    border-block-end-color: #d8cdd1;
+    background: var(--workspace-table-head);
+    color: var(--maroon-dark);
+    font-weight: 650;
+}
+
+.has-role-sidebar .page-container table > tbody > tr:not(.portal-saved-row):hover {
+    background: #fbf7f8;
+}
+
+.has-role-sidebar .page-container .portal-row-table > tbody > tr:focus-within {
+    box-shadow: inset 1px 0 var(--maroon);
+}
+
+@media (max-width: 699px) {
+    .has-role-sidebar .portal-dashboard-heading {
+        padding: 16px 16px 18px;
+        margin-block-end: 16px;
+    }
+
+    .has-role-sidebar .portal-dashboard-heading h1 {
+        font-size: 1.5rem;
+    }
+
+    .has-role-sidebar .portal-dashboard-link {
+        min-height: 76px;
+        padding: 12px 34px 12px 12px;
+    }
+
+    .has-role-sidebar .portal-dashboard-arrow {
+        inset-block-start: 12px;
+        inset-inline-end: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .has-role-sidebar .portal-dashboard-link {
+        transition: none;
+    }
+}

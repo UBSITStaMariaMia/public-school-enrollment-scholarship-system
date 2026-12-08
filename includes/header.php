@@ -43,6 +43,8 @@ function header_link_active(string $page, array $pages): string
     <script src="<?= BASE_URL ?>/assets/js/desktop_readability.js?v=4" defer></script>
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=12">
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/report_export_controls.css?v=1">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/portal-public-polish.css?v=1" media="screen">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/portal-workspace-polish.css?v=1" media="screen">
 </head>
 
 <body class="portal-layout <?= $showPortalNavigation ? 'portal-navigation' : '' ?> <?= $isStudent ? 'student-portal' : '' ?> <?= $isAdmin ? 'admin-portal' : '' ?> <?= $isRegistrar ? 'registrar-portal' : '' ?> <?= $isTeacher ? 'teacher-portal' : '' ?> <?= $user && $showPortalNavigation ? 'has-role-sidebar' : '' ?> <?= $isFirstLoginPage ? 'first-login-page' : '' ?> <?= $isAccountPage ? 'account-page' : '' ?> <?= (!$user && in_array($currentPage, ['index.php', 'register.php', 'login.php'], true)) ? 'public-auth-page' : '' ?>">
