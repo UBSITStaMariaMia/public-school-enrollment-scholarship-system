@@ -393,7 +393,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <a class="button button-outline portal-record-action"
                                        href="<?= e(BASE_URL . '/registrar/section_details.php?' . http_build_query($sectionFilters + ['section' => (int) $row['section_id']])) ?>"
                                        aria-label="<?= e('View section ' . $row['section_name']) ?>"
-                                       data-portal-dialog="<?= e($row['section_name'] . ' · Section Details') ?>">
+                                       data-portal-dialog="<?= e(section_details_heading((int) $row['grade_level'], $row['section_name'])) ?>">
                                         View
                                     </a>
                                     <a

@@ -9,3 +9,10 @@ function section_list_filters(array $query): array
 
     return array_filter(['q' => $search, 'grade' => $grade, 'year' => $year], static fn ($value) => $value !== '');
 }
+
+function section_details_heading(int $gradeLevel, string $sectionName): string
+{
+    $grade = 'Grade ' . $gradeLevel;
+    $name = preg_replace('/^' . preg_quote($grade, '/') . '\s*[-:·–]\s*/iu', '', $sectionName) ?? $sectionName;
+    return $name === '' || $name === $grade ? $grade : $grade . ' · ' . $name;
+}

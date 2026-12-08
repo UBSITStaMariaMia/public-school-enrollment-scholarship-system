@@ -18,10 +18,7 @@ $action = $isPost ? ($_POST['action'] ?? '') : '';
 $showAssignForm = ($_GET['assign'] ?? '') === '1' || $action === 'assign';
 $detailPath = '/registrar/section_details.php?' . http_build_query($filters + ['section' => $sectionId]);
 $detailUrl = BASE_URL . $detailPath;
-$teacherSearch = is_string($_GET['teacher_q'] ?? null) ? mb_substr(trim($_GET['teacher_q']), 0, 120) : '';
-$teacherSubjectFilter = filter_var($_GET['teacher_subject'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
-$teacherFilters = array_filter(['teacher_q' => $teacherSearch, 'teacher_subject' => $teacherSubjectFilter], static fn ($value) => $value !== '' && $value !== 0);
-$assignUrl = $detailUrl . '&assign=1' . ($teacherFilters ? '&' . http_build_query($teacherFilters) : '');
+$assignUrl = $detailUrl . '&assign=1';
 $error = '';
 $success = '';
 $teacherId = false;
@@ -105,19 +102,11 @@ if (!$section) {
         }
     }
 
-    $teachers = section_teacher_assignments($pdo, [$sectionId])[$sectionId] ?? [];
     if ($showAssignForm) {
-        $primarySubjects = teacher_subject_options($pdo);
         $sectionSubjects = teacher_subject_options($pdo, (int) $section['grade_level_id']);
-        $availableTeachers = array_filter(
-            active_assignment_teachers($pdo),
-            static function (array $teacher) use ($teacherSearch, $teacherSubjectFilter): bool {
-                $name = teacher_assignment_name($teacher) . ' ' . $teacher['username'];
-                return ($teacherSearch === '' || mb_stripos($name, $teacherSearch) !== false)
-                    && (!$teacherSubjectFilter || (int) $teacher['primary_subject_id'] === $teacherSubjectFilter);
-            }
-        );
+        $availableTeachers = active_assignment_teachers($pdo);
     } else {
+        $teachers = section_teacher_assignments($pdo, [$sectionId])[$sectionId] ?? [];
         $coreSubjectQuery = $pdo->prepare(
             'SELECT subject_name FROM subjects WHERE grade_level_id = :grade AND is_core = 1 ORDER BY subject_name'
         );
@@ -137,8 +126,9 @@ if (!$section) {
     }
 }
 
+$sectionHeading = $section ? section_details_heading((int) $section['grade_level'], $section['section_name']) : '';
 $pageTitle = $section
-    ? ($showAssignForm ? 'Assign Teacher' : $section['section_name'] . ' | Section Details')
+    ? ($showAssignForm ? 'Assign Teacher' : $sectionHeading)
     : 'Section Not Found';
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -149,8 +139,8 @@ require_once __DIR__ . '/../includes/header.php';
     </a>
 </div>
 
-<section class="form-card <?= $showAssignForm && $section ? 'form-card-narrow' : 'form-card-wide' ?>"
-         <?= !$showAssignForm ? 'data-live-region="Section details" data-portal-dialog-fragment' : '' ?>>
+<section class="form-card form-card-wide<?= $section && !$showAssignForm ? ' section-details-card' : '' ?>"
+         data-portal-dialog-fragment<?= !$showAssignForm ? ' data-live-region="Section details"' : '' ?>>
     <?php if ($success): ?>
         <p class="success-message" role="status"><?= e($success) ?></p>
     <?php endif; ?>
@@ -162,41 +152,11 @@ require_once __DIR__ . '/../includes/header.php';
         <h1>Section Not Found</h1>
         <p>This section may have been removed. Return to Section Management to choose another section.</p>
     <?php elseif ($showAssignForm): ?>
-        <h1>Assign Teacher</h1>
-        <p><?= e($section['section_name']) ?> · Grade <?= (int) $section['grade_level'] ?> · School year <?= e($section['school_year']) ?></p>
-
-        <form method="get" action="<?= e(BASE_URL . '/registrar/section_details.php') ?>" class="form-grid teacher-assignment-form" role="search" aria-label="Find a teacher">
-            <?php foreach ($filters as $name => $value): ?>
-                <input type="hidden" name="<?= e($name) ?>" value="<?= e((string) $value) ?>">
-            <?php endforeach; ?>
-            <input type="hidden" name="section" value="<?= (int) $sectionId ?>">
-            <input type="hidden" name="assign" value="1">
-            <label>
-                Teacher name or username
-                <input type="search" data-search-suggestions="teachers" name="teacher_q" value="<?= e($teacherSearch) ?>" maxlength="120">
-            </label>
-            <label>
-                Filter by primary subject
-                <select name="teacher_subject">
-                    <option value="">All subjects</option>
-                    <?php foreach ($primarySubjects as $subjectId => $subjectName): ?>
-                        <option value="<?= (int) $subjectId ?>" <?= $teacherSubjectFilter === (int) $subjectId ? 'selected' : '' ?>>
-                            <?= e($subjectName) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
-            <div class="form-actions">
-                <?php require __DIR__ . '/../includes/search_button.php'; ?>
-                <?php if ($teacherFilters): ?>
-                    <a class="button button-outline" href="<?= e($detailUrl . '&assign=1') ?>">Clear filters</a>
-                <?php endif; ?>
-            </div>
-        </form>
+        <h1 data-portal-dialog-page-only>Assign Teacher</h1>
+        <p class="muted"><?= e($section['section_name']) ?> · Grade <?= (int) $section['grade_level'] ?> · School year <?= e($section['school_year']) ?></p>
 
         <?php if ($availableTeachers): ?>
-            <h2>Assignment</h2>
-            <form method="post" action="<?= e($assignUrl) ?>" class="form-grid teacher-assignment-form">
+            <form method="post" action="<?= e($assignUrl) ?>" class="form-grid teacher-assignment-form" data-portal-dialog-return="<?= e($sectionHeading) ?>">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="action" value="assign">
                 <label for="section-teacher">
@@ -229,22 +189,20 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
                 <div class="form-actions">
                     <button type="submit" class="button button-primary">Save Assignment</button>
-                    <a class="button button-outline" href="<?= e($detailUrl) ?>">Cancel</a>
+                    <a class="button button-outline" href="<?= e($detailUrl) ?>" data-portal-dialog-back>Cancel</a>
                 </div>
             </form>
         <?php else: ?>
-            <p class="muted"><?= $teacherFilters ? 'No active teachers match your search and subject filter.' : 'There are no active teachers available to assign.' ?></p>
+            <p class="muted">There are no active teachers available to assign.</p>
         <?php endif; ?>
     <?php else: ?>
-        <h1 data-portal-dialog-page-only><?= e($section['section_name']) ?></h1>
-        <p>Grade <?= (int) $section['grade_level'] ?> · School year <?= e($section['school_year']) ?></p>
-
-        <h2>Core Subjects</h2>
-        <p class="muted"><?= e($coreSubjects ? implode(' · ', $coreSubjects) : 'No core subjects configured for this grade level.') ?></p>
+        <h1 data-portal-dialog-page-only><?= e($sectionHeading) ?></h1>
+        <p class="muted section-details-year">SY <?= e($section['school_year']) ?></p>
 
         <div class="portal-list-toolbar">
             <h2 id="section-assigned-teachers">Assigned Teachers</h2>
-            <a class="button button-primary portal-add-action" href="<?= e($assignUrl) ?>">
+            <a class="button button-primary portal-add-action" href="<?= e($assignUrl) ?>"
+               data-portal-dialog="Assign Teacher" data-portal-dialog-replace>
                 <span class="portal-add-icon" aria-hidden="true">+</span> Assign Teacher
             </a>
         </div>
@@ -270,7 +228,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 </th>
                                 <td><?= e($teacher['assigned_subjects'] ?: 'General section assignment') ?></td>
                                 <td class="portal-table-action-column">
-                                    <form method="post" action="<?= e($detailUrl) ?>"
+                                    <form method="post" action="<?= e($detailUrl) ?>" data-portal-dialog-return
                                           data-confirm-delete="<?= e('Remove ' . $teacherName . ' from this section?') ?>">
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="action" value="remove">
@@ -284,7 +242,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </table>
             </div>
         <?php else: ?>
-            <p class="muted">No teachers are assigned to this section.</p>
+            <p class="muted">No teachers assigned yet.</p>
         <?php endif; ?>
 
         <h2 id="section-student-roster">Students (<?= count($students) ?>)</h2>
@@ -311,7 +269,21 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
             <p class="muted">No students are assigned to this section.</p>
         <?php endif; ?>
+
+        <?php if ($coreSubjects): ?>
+            <details class="section-core-subjects">
+                <summary>View core subjects (<?= count($coreSubjects) ?>)</summary>
+                <ul>
+                    <?php foreach ($coreSubjects as $subjectName): ?>
+                        <li><?= e($subjectName) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+        <?php else: ?>
+            <p class="muted">No core subjects configured for this grade level.</p>
+        <?php endif; ?>
     <?php endif; ?>
 </section>
 
+<?php $usePortalDialog = $section && !$showAssignForm; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

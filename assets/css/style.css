@@ -324,6 +324,31 @@ a:hover {
     gap: 8px;
 }
 
+.section-details-card .section-details-year {
+    margin-block: 0 18px;
+}
+
+.section-details-card #section-student-roster {
+    margin-block-end: 8px;
+}
+
+.section-core-subjects {
+    margin-block-start: 20px;
+    padding-block-start: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.section-core-subjects summary {
+    color: var(--maroon);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.section-core-subjects ul {
+    margin-block: 8px 0;
+    padding-inline-start: 1.35rem;
+}
+
 .form-grid.two-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -618,6 +643,17 @@ input[type="radio"] {
 
 /* LOGOUT CONFIRMATION MODAL */
 
+html:has(dialog:modal, .logout-modal.active) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+}
+
+dialog:modal,
+.portal-record-dialog-content,
+.logout-modal-content {
+    overscroll-behavior: contain;
+}
+
 .logout-modal {
     position: fixed;
     inset: 0;
@@ -644,6 +680,8 @@ input[type="radio"] {
 .logout-modal-content {
     width: 100%;
     max-width: 460px;
+    max-height: 100%;
+    overflow: auto;
     padding: 30px;
     border-radius: 18px;
     background: #fff;

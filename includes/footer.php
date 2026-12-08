@@ -39,7 +39,7 @@
         </div>
         <div class="portal-record-dialog-content" data-portal-dialog-content></div>
     </dialog>
-    <script src="<?= BASE_URL ?>/assets/js/portal_record_dialog.js?v=4" defer></script>
+    <script src="<?= BASE_URL ?>/assets/js/portal_record_dialog.js?v=6" defer></script>
 <?php endif; ?>
 </body>
 </html>

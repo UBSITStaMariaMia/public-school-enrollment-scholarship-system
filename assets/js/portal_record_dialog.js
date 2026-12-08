@@ -9,6 +9,7 @@
     let requestUrl;
     let loading;
     let saving = false;
+    let previousView;
     const savedRowKey = 'portal-dialog-saved-row';
 
     function rememberSavedRow(destination, rowId) {
@@ -88,13 +89,26 @@
 
     document.addEventListener('click', async (event) => {
         const link = event.target.closest('a[data-portal-dialog]');
-        if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || dialog.open) return;
+        if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const switchingView = dialog.open;
+        if (switchingView && (!content.contains(link) || !link.hasAttribute('data-portal-dialog-replace') || previousView || saving)) return;
         const originalUrl = new URL(link.href);
         if (originalUrl.origin !== location.origin) return;
         event.preventDefault();
 
         const menu = link.closest('.portal-row-actions');
-        opener = menu?.querySelector('.portal-row-trigger') || link;
+        if (switchingView) {
+            previousView = {
+                nodes: [...content.childNodes],
+                title: heading.textContent,
+                url: requestUrl,
+                compact: dialog.classList.contains('portal-record-dialog-compact'),
+                scroll: content.scrollTop,
+                link
+            };
+        } else {
+            opener = menu?.querySelector('.portal-row-trigger') || link;
+        }
         const panel = link.closest('.portal-row-action-panel');
         if (typeof panel?.hidePopover === 'function' && panel.matches(':popover-open')) panel.hidePopover();
         if (menu) menu.open = false;
@@ -106,7 +120,8 @@
         dialog.classList.toggle('portal-record-dialog-compact', link.hasAttribute('data-portal-dialog-compact'));
         heading.textContent = link.dataset.portalDialog;
         content.replaceChildren(notice('Loading…', 'status'));
-        dialog.showModal();
+        if (!switchingView) dialog.showModal();
+        else heading.focus({ preventScroll: true });
         const request = new AbortController();
         loading = request;
         try {
@@ -144,6 +159,23 @@
                 const result = await response.json();
                 const destination = new URL(result.location, location.href);
                 if (destination.origin !== location.origin) throw new Error('Unexpected save destination');
+                if (form.hasAttribute('data-portal-dialog-return')) {
+                    const returnTitle = previousView?.title || form.dataset.portalDialogReturn || heading.textContent;
+                    const compact = previousView?.compact ?? dialog.classList.contains('portal-record-dialog-compact');
+                    previousView = undefined;
+                    requestUrl = destination;
+                    heading.textContent = returnTitle;
+                    dialog.classList.toggle('portal-record-dialog-compact', compact);
+                    try {
+                        const updated = await fetch(destination, { cache: 'no-store' });
+                        if (!updated.ok) throw new Error('Could not reload saved record');
+                        await showResponse(updated);
+                    } catch {
+                        content.replaceChildren(notice('Saved. Close and reopen Section Details to see the updated record.', 'status'));
+                        heading.focus({ preventScroll: true });
+                    }
+                    return;
+                }
                 rememberSavedRow(destination, result.rowId);
                 navigating = true;
                 location.assign(destination.href);
@@ -167,12 +199,28 @@
     function dismiss() {
         if (saving) return;
         loading?.abort();
+        if (previousView) {
+            content.replaceChildren(...previousView.nodes);
+            heading.textContent = previousView.title;
+            requestUrl = previousView.url;
+            dialog.classList.toggle('portal-record-dialog-compact', previousView.compact);
+            content.scrollTop = previousView.scroll;
+            previousView.link.focus({ preventScroll: true });
+            previousView = undefined;
+            return;
+        }
         dialog.close();
         content.replaceChildren();
         opener?.focus({ preventScroll: true });
     }
 
     close.addEventListener('click', dismiss);
+    content.addEventListener('click', (event) => {
+        const back = event.target.closest('[data-portal-dialog-back]');
+        if (!back) return;
+        event.preventDefault();
+        dismiss();
+    });
     dialog.addEventListener('cancel', (event) => {
         event.preventDefault();
         dismiss();
