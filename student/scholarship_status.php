@@ -20,7 +20,8 @@ $applicationsQuery = $pdo->prepare(
     'SELECT
         sa.scholarship_application_id,
         sa.application_status,
-        sa.remarks,
+        sa.student_message,
+        sa.reviewed_at,
         sa.application_date,
         sa.screening_date,
         sa.screening_time,
@@ -78,8 +79,11 @@ require_once __DIR__ . '/../includes/header.php';
                     <p class="muted">Your application is being reviewed. If shortlisted, your screening schedule will appear here.</p>
                 <?php endif; ?>
 
-                <?php if (!empty($application['remarks'])): ?>
-                    <p><strong>Remarks:</strong> <?= e($application['remarks']) ?></p>
+                <?php if (!empty($application['reviewed_at']) && in_array($application['application_status'], ['Approved', 'Rejected'], true)): ?>
+                    <p><strong>Decision updated</strong> <?= e(date('j M Y', strtotime($application['reviewed_at']))) ?></p>
+                <?php endif; ?>
+                <?php if (!empty($application['student_message'])): ?>
+                    <p><strong>Message from the Scholarship Coordinator</strong><br><?= nl2br(e($application['student_message'])) ?></p>
                 <?php endif; ?>
             </div>
         <?php endforeach; ?>

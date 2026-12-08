@@ -10,6 +10,9 @@
             <span class="sidebar-nav-icon portal-dashboard-role-mark" aria-hidden="true"><?= $sidebarIcons[$sidebarRoleIcon] ?></span>
         <?php endif; ?>
     </header>
+    <?php if (!empty($dashboardUpdatesView)): ?>
+        <?php require $dashboardUpdatesView; ?>
+    <?php endif; ?>
     <nav aria-label="Dashboard shortcuts">
         <ul class="portal-dashboard-links" role="list">
             <?php foreach ($dashboardLinks as [$label, $path, $icon, $description]): ?>

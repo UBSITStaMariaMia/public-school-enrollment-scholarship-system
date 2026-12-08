@@ -1,5 +1,17 @@
 <?php
 
+function student_enrollment_deficiencies(array $student): array
+{
+    $deficiencies = [];
+    if (!preg_match('/^[0-9]{12}$/D', (string) ($student['lrn'] ?? ''))) {
+        $deficiencies[] = 'A valid 12-digit Learner Reference Number (LRN) is missing from the student record.';
+    }
+    if (($student['readmission_status'] ?? '') === 'Not Eligible') {
+        $deficiencies[] = 'The student record is marked Not Eligible for readmission.';
+    }
+    return $deficiencies;
+}
+
 function enrollment_document_options(): array
 {
     // Keep the document_type values already used by stored applications.
@@ -33,10 +45,19 @@ function enrollment_review_documents(string $type, array $saved): array
     return $checklist;
 }
 
-function student_enrollment_document_map(PDO $pdo, int $applicationId): array
+function enrollment_documents_needing_followup(string $type, array $documents): array
 {
-    $query = $pdo->prepare('SELECT document_type, verification_status, remarks
-        FROM enrollment_documents WHERE application_id = :id');
+    return array_filter(
+        enrollment_review_documents($type, $documents),
+        static fn (string $name): bool => ($documents[$name]['verification_status'] ?? null) !== 'Accepted',
+        ARRAY_FILTER_USE_KEY
+    );
+}
+
+function student_enrollment_document_map(PDO $pdo, int $applicationId, bool $lock = false): array
+{
+    $query = $pdo->prepare('SELECT document_type, verification_status, remarks, student_ready_for_review
+        FROM enrollment_documents WHERE application_id = :id' . ($lock ? ' FOR UPDATE' : ''));
     $query->execute(['id' => $applicationId]);
     return array_column($query->fetchAll(), null, 'document_type');
 }

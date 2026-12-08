@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/portal_account_number.php';
+require_once __DIR__ . '/../includes/registered_enrollment_grade.php';
 
 require_role('School Registrar');
 
@@ -90,6 +91,60 @@ $values = [
 
 $studentNumber = '';
 $temporaryPassword = '';
+$registrationPath = '/registrar/student_registration.php';
+$registrationYear = active_enrollment_school_year($pdo);
+$registrationGrades = junior_high_enrollment_grades($pdo);
+$draft = $_SESSION['student_registration_draft'] ?? [];
+$gradeId = (int) ($draft['grade_id'] ?? 0);
+$validDraft = $registrationYear && ($draft['year_id'] ?? null) === (int) $registrationYear['school_year_id']
+    && isset($registrationGrades[$gradeId]);
+$registrationStep = ($_GET['step'] ?? '') === 'details' && $validDraft ? 2 : 1;
+$registrationPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$registrationAction = $_POST['registration_action'] ?? '';
+header('Cache-Control: no-store');
+
+if ($registrationPost && $registrationAction === 'choose_grade') {
+    $token = $_POST['csrf_token'] ?? null;
+    $gradeId = filter_var($_POST['grade_level_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+    $registrationStep = 1;
+    if (!is_string($token) || !verify_csrf_token($token)) {
+        $errors[] = 'Your session expired. Refresh the page and try again.';
+    } elseif (!$registrationYear || ($_POST['school_year_id'] ?? '') !== (string) $registrationYear['school_year_id']) {
+        $errors[] = 'The active school year changed. Check the school year before continuing.';
+    } elseif (!isset($registrationGrades[$gradeId])) {
+        $errors[] = 'Select the student’s grade level to enroll.';
+    } else {
+        $_SESSION['student_registration_draft'] = [
+            'year_id' => (int) $registrationYear['school_year_id'],
+            'grade_id' => $gradeId,
+            'token' => bin2hex(random_bytes(16)),
+            'fields' => $validDraft ? ($draft['fields'] ?? []) : [],
+        ];
+        redirect($registrationPath . '?step=details');
+    }
+} elseif ($registrationPost) {
+    $draftToken = $_POST['registration_draft'] ?? '';
+    $token = $_POST['csrf_token'] ?? null;
+    if (!$validDraft || !is_string($draftToken) || $draftToken !== $draft['token']) {
+        $errors[] = 'Confirm the school year and grade level before continuing.';
+        $registrationStep = 1;
+    } elseif ($registrationAction === 'back') {
+        if (!is_string($token) || !verify_csrf_token($token)) {
+            $errors[] = 'Your session expired. Refresh the page and try again.';
+        } else {
+            $fields = array_intersect_key($_POST, $values + ['has_additional_guardian' => '0']);
+            $_SESSION['student_registration_draft']['fields'] = array_filter(
+                $fields, static fn ($value): bool => is_string($value) && strlen($value) <= 2048
+            );
+            redirect($registrationPath);
+        }
+    }
+}
+
+if ($registrationStep === 2 && !empty($draft['fields'])) {
+    $values = array_replace($values, array_intersect_key($draft['fields'], $values));
+    $hasAdditionalGuardian = ($draft['fields']['has_additional_guardian'] ?? '') === '1';
+}
 
 // Philippine Statistics Authority PSGC: https://psa.gov.ph/classification/psgc
 $addressLocations = json_decode(
@@ -108,7 +163,7 @@ foreach ($addressLocations as $cityCode => $location) {
 }
 ksort($addressAreas, SORT_NATURAL | SORT_FLAG_CASE);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($registrationPost && $registrationStep === 2 && $registrationAction === 'create') {
 
     $hasAdditionalGuardian = ($_POST['has_additional_guardian'] ?? '') === '1';
 
@@ -524,6 +579,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         try {
             $pdo->beginTransaction();
+            if ((int) (active_enrollment_school_year($pdo)['school_year_id'] ?? 0) !== $draft['year_id']) {
+                throw new RuntimeException('The active school year changed during registration.');
+            }
 
             // Retrieve Student role.
             $roleStatement = $pdo->prepare(
@@ -632,6 +690,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             $studentId = (int) $pdo->lastInsertId();
+            save_registered_enrollment_grade($pdo, $studentId, $draft['year_id'], $gradeId);
 
             // Insert mother and father information.
             $parentStatement = $pdo->prepare(
@@ -713,6 +772,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Commit all registration records.
             $pdo->commit();
+            unset($_SESSION['student_registration_draft']);
 
             header('Cache-Control: no-store');
             $success = true;
@@ -741,18 +801,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Student Registration';
+$pageTitle = $success ? 'Student Account Created' : "Student Registration (Step $registrationStep of 2)";
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 
 
-<section class="form-card form-card-wide">
+<section class="form-card form-card-wide<?= !$success && $registrationStep === 1 ? ' registration-start' : '' ?>">
 
     <?php if (!$success): ?>
 
         <h1>Student Registration</h1>
-        <p class="muted">Create the student’s portal account here. The student selects their grade level when they submit New Enrollment.</p>
+        <p class="muted registration-progress">Step <?= $registrationStep ?> of 2</p>
     <?php endif; ?>
 
     <?php if ($success): ?>
@@ -761,6 +821,8 @@ require_once __DIR__ . '/../includes/header.php';
         <dl>
             <dt>Student Name</dt>
             <dd><?= e($registeredStudentName) ?></dd>
+            <dt>Grade Level to Enroll</dt>
+            <dd>Grade <?= e($registrationGrades[$gradeId]['grade_level']) ?> · <?= e($registrationYear['school_year']) ?></dd>
             <dt>Username</dt>
             <dd><strong><?= e($generatedUsername) ?></strong></dd>
             <dt>Student Number</dt>
@@ -769,22 +831,51 @@ require_once __DIR__ . '/../includes/header.php';
             <dd><code><?= e($temporaryPassword) ?></code></dd>
         </dl>
         <p>Give these login details privately to the student. They must change their password at first login.</p>
-        <p>After signing in, the student can open New Enrollment and select the grade level they want to enroll in.</p>
+        <p>After signing in, the student can submit New Enrollment using the grade level recorded here.</p>
         <a class="button button-primary" href="<?= BASE_URL ?>/registrar/student_registration.php">Register another student</a>
 
     <?php endif; ?>
 
     <?php foreach ($errors as $message): ?>
 
-        <div class="alert alert-error">
+        <div class="alert alert-error" role="alert">
             <?= e($message) ?>
         </div>
 
     <?php endforeach; ?>
 
-    <?php if (!$success): ?>
+    <?php if (!$success && $registrationStep === 1): ?>
+        <h2>Enrollment Details</h2>
+        <?php if (!$registrationYear || !$registrationGrades): ?>
+            <p class="muted">Set up the active school year and grade levels before registering a student.</p>
+        <?php else: ?>
+            <form method="post" action="<?= BASE_URL . $registrationPath ?>" class="form-grid registration-enrollment-form">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <input type="hidden" name="registration_action" value="choose_grade">
+                <input type="hidden" name="school_year_id" value="<?= (int) $registrationYear['school_year_id'] ?>">
+                <div class="registration-enrollment-field">
+                    <label for="registration-year">School Year</label>
+                    <input id="registration-year" type="text" value="<?= e($registrationYear['school_year']) ?>" readonly>
+                </div>
+                <div class="registration-enrollment-field">
+                    <label for="registration-grade">Grade Level to Enroll</label>
+                    <select id="registration-grade" name="grade_level_id" required aria-describedby="registration-grade-hint">
+                        <option value="">Select grade level</option>
+                        <?php foreach ($registrationGrades as $grade): ?>
+                            <option value="<?= (int) $grade['grade_level_id'] ?>" <?= $gradeId === (int) $grade['grade_level_id'] ? 'selected' : '' ?>>Grade <?= e($grade['grade_level']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="muted" id="registration-grade-hint">The student will use this grade in New Enrollment.</small>
+                </div>
+                <div class="form-actions"><button type="submit" class="button button-primary">Continue</button></div>
+            </form>
+        <?php endif; ?>
+    <?php elseif (!$success): ?>
 
-        <form method="post" class="form-grid registration-form-grid">
+        <p>Grade <?= e($registrationGrades[$gradeId]['grade_level']) ?> · School Year <?= e($registrationYear['school_year']) ?></p>
+
+        <form method="post" action="<?= BASE_URL . $registrationPath ?>?step=details" class="form-grid registration-form-grid">
+            <input type="hidden" name="registration_draft" value="<?= e($draft['token']) ?>">
 
             <input
                 type="hidden"
@@ -1240,9 +1331,12 @@ require_once __DIR__ . '/../includes/header.php';
                 <button
                     class="button button-primary"
                     type="submit"
+                    name="registration_action"
+                    value="create"
                 >
                     Create Student Account
                 </button>
+                <button class="button button-outline" type="submit" name="registration_action" value="back" formnovalidate>Back to Enrollment Details</button>
             </div>
 
         </form>

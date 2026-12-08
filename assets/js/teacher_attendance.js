@@ -13,6 +13,15 @@
         }
     }
 
+    const progress = document.querySelector('[data-attendance-progress]');
+    if (progress && progress.closest('form')) {
+        const form = progress.closest('form');
+        form.addEventListener('change', () => {
+            const marked = form.querySelectorAll('.attendance-status-options input:checked').length;
+            progress.textContent = `${marked} of ${progress.dataset.rosterSize} marked`;
+        });
+    }
+
     const clock = document.querySelector('[data-attendance-device-clock]');
     if (!clock) return;
     const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });

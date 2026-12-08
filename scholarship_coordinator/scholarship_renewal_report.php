@@ -241,7 +241,17 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><?= e($record['behavior_remarks'] ?: '—') ?></td>
                             <td><span class="scholarship-status-label <?= e(scholarship_status_class($record['participation_status'] ?? '')) ?>"><?= e($record['participation_status'] ?: 'Not Monitored') ?></span></td>
                             <td><span class="scholarship-status-label <?= e(scholarship_status_class($renewalStatus)) ?>"><?= e($renewalLabels[$renewalStatus] ?? $renewalStatus) ?></span></td>
-                            <td><?= e($record['monitoring_date'] ?: '—') ?></td>
+                            <td>
+                                <?php if ($record['monitoring_date']): ?>
+                                    <a href="<?= BASE_URL ?>/scholarship_coordinator/scholarship_monitoring.php?history=<?= (int) $record['scholarship_application_id'] ?>"
+                                       data-portal-dialog="Monitoring History"
+                                       aria-label="<?= e('View monitoring history for ' . $fullName . ', last monitored ' . $record['monitoring_date']) ?>">
+                                        <?= e($record['monitoring_date']) ?>
+                                    </a>
+                                <?php else: ?>
+                                    —
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -250,6 +260,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </div>
 
-    <p class="renewal-note">Academic performance is considered for the following school year's renewal evaluation. Serious behavior violations may result in removal during the current school year. Removal from a special program and renewal eligibility are recorded separately.</p>
+    <p class="renewal-note">Renewal eligibility applies to the next school year. To review the evaluation record, select the date under Last Monitoring.</p>
 </section>
+<?php $usePortalDialog = true; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

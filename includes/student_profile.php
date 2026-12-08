@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/registered_enrollment_grade.php';
 
 $canEdit = $registrarProfile ?? false;
 require_role($canEdit ? 'School Registrar' : 'Student');
@@ -46,6 +47,12 @@ if (!$student) {
 
 $studentId = (int) $student['student_id'];
 $userId = (int) $student['user_id'];
+$gradeYear = $canEdit && empty($student['archived_at']) ? active_enrollment_school_year($pdo) : null;
+$gradeYearId = (int) ($gradeYear['school_year_id'] ?? 0);
+$canRecordEnrollmentGrade = $gradeYearId && !enrollment_application_exists($pdo, $studentId, $gradeYearId);
+$registrationGrades = $canRecordEnrollmentGrade ? junior_high_enrollment_grades($pdo) : [];
+$savedEnrollmentGrade = $canRecordEnrollmentGrade ? registered_enrollment_grade($pdo, $studentId, $gradeYearId) : null;
+$profileEnrollmentGrade = $savedEnrollmentGrade;
 
 /* Get parent information */
 $parentQuery = $pdo->prepare(
@@ -145,6 +152,13 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Your session expired. Please refresh the page and try again.';
     }
 
+    if ($canRecordEnrollmentGrade && isset($_POST['enrollment_grade_id']) && $_POST['enrollment_grade_id'] !== '') {
+        $profileEnrollmentGrade = filter_var($_POST['enrollment_grade_id'], FILTER_VALIDATE_INT) ?: null;
+        if (($_POST['enrollment_grade_year'] ?? '') !== (string) $gradeYearId || !isset($registrationGrades[$profileEnrollmentGrade])) {
+            $errors[] = 'Select a grade level for the active school year.';
+        }
+    }
+
     /* Validate student and family email addresses. */
     foreach ($emailFields as $field => $person) {
 
@@ -235,6 +249,14 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'student_id' => $studentId
             ]);
 
+            if ($profileEnrollmentGrade !== null && $profileEnrollmentGrade !== $savedEnrollmentGrade) {
+                if ((int) (active_enrollment_school_year($pdo)['school_year_id'] ?? 0) !== $gradeYearId
+                    || enrollment_application_exists($pdo, $studentId, $gradeYearId)) {
+                    throw new RuntimeException('The enrollment application or active school year changed. Reload the profile before saving the grade.');
+                }
+                save_registered_enrollment_grade($pdo, $studentId, $gradeYearId, $profileEnrollmentGrade);
+            }
+
             /* Update mother's email and phone number */
             if (!empty($parents)) {
 
@@ -299,7 +321,9 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->commit();
 
-            $success = 'Student contact information updated successfully.';
+            $success = $profileEnrollmentGrade !== $savedEnrollmentGrade
+                ? 'Student profile updated successfully.'
+                : 'Student contact information updated successfully.';
 
             /* Refresh student information */
             $studentQuery->execute(['profile_key' => $profileKey]);
@@ -336,9 +360,12 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->rollBack();
             }
 
-            error_log('Student profile update error: ' . $exception->getMessage());
-
-            $errors[] = 'The student profile could not be saved. Please try again.';
+            if (get_class($exception) === RuntimeException::class) {
+                $errors[] = $exception->getMessage();
+            } else {
+                error_log('Student profile update error: ' . $exception->getMessage());
+                $errors[] = 'The student profile could not be saved. Please try again.';
+            }
         }
     }
 }
@@ -376,7 +403,7 @@ require_once __DIR__ . '/header.php';
 
         <p class="muted">
             <?= $canEdit
-                ? 'You can update addresses and contact information on this profile.'
+                ? ($canRecordEnrollmentGrade ? 'Update contact information or confirm the student’s grade before they apply.' : 'You can update addresses and contact information on this profile.')
                 : 'Send a request to the registrar to correct your profile.' ?>
         </p>
         <?php if (!$canEdit): ?>
@@ -405,6 +432,24 @@ require_once __DIR__ . '/header.php';
                     name="csrf_token"
                     value="<?= e(csrf_token()) ?>"
                 >
+            <?php endif; ?>
+
+            <?php if ($canRecordEnrollmentGrade): ?>
+                <h2>Enrollment Grade</h2>
+                <label>
+                    Grade Level to Enroll · <?= e($gradeYear['school_year']) ?>
+                    <?php if ($isEditing): ?>
+                        <input type="hidden" name="enrollment_grade_year" value="<?= $gradeYearId ?>">
+                        <select name="enrollment_grade_id">
+                            <option value="">Select grade level</option>
+                            <?php foreach ($registrationGrades as $grade): ?>
+                                <option value="<?= (int) $grade['grade_level_id'] ?>" <?= $profileEnrollmentGrade === (int) $grade['grade_level_id'] ? 'selected' : '' ?>>Grade <?= e($grade['grade_level']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php else: ?>
+                        <input type="text" value="<?= isset($registrationGrades[$profileEnrollmentGrade]) ? 'Grade ' . e($registrationGrades[$profileEnrollmentGrade]['grade_level']) : 'Not recorded' ?>" readonly>
+                    <?php endif; ?>
+                </label>
             <?php endif; ?>
 
             <!-- 1. Student Personal Information -->

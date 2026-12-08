@@ -22,7 +22,7 @@ $reviewId = filter_var($_GET['review'] ?? null, FILTER_VALIDATE_INT, ['options' 
 $listUrl = '?' . http_build_query($filters + ['page' => $page]);
 $feedback = $_SESSION['scholarship_review_feedback'] ?? [];
 $completedQueue = false;
-if ($reviewId && ($feedback['review_id'] ?? null) === $reviewId) {
+if ($feedback && !is_portal_live_refresh() && ($feedback['review_id'] ?? null) === $reviewId) {
     $success = $feedback['message'];
     $completedQueue = $feedback['complete'];
     unset($_SESSION['scholarship_review_feedback']);
@@ -40,12 +40,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $status = $_POST['application_status'] ?? '';
         $remarks = trim($_POST['remarks'] ?? '');
+        $studentMessage = is_string($_POST['student_message'] ?? null) ? trim($_POST['student_message']) : '';
         $screeningDate = trim($_POST['screening_date'] ?? '');
         $screeningTime = trim($_POST['screening_time'] ?? '');
         $screeningVenue = trim($_POST['screening_venue'] ?? '');
 
         if (!$applicationId || !in_array($status, $statuses, true)) {
             throw new RuntimeException('Select a valid application and status.');
+        }
+        if (mb_strlen($studentMessage) > 500) {
+            throw new RuntimeException('The message to the student must be 500 characters or fewer.');
         }
 
         if ($status === 'For Screening') {
@@ -92,6 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'UPDATE scholarship_applications
              SET application_status = :status,
                  remarks = :remarks,
+                 student_message = :student_message,
                  screening_date = :screening_date,
                  screening_time = :screening_time,
                  screening_venue = :screening_venue,
@@ -103,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $updateQuery->execute([
             'status' => $status,
             'remarks' => $remarks !== '' ? $remarks : null,
+            'student_message' => $studentMessage !== '' ? $studentMessage : null,
             'screening_date' => $screeningDate !== '' ? $screeningDate : null,
             'screening_time' => $screeningTime !== '' ? $screeningTime : null,
             'screening_venue' => $screeningVenue !== '' ? $screeningVenue : null,
@@ -146,27 +152,33 @@ $joins = '
      INNER JOIN school_years sy ON sy.school_year_id = sa.school_year_id
 ';
 if (!empty($savedReview)) {
-    $nextId = null;
-    if ($continueReview) {
-        $nextWhere = $where;
-        $nextWhere[] = '(sa.application_date, sa.scholarship_application_id) < (
-            SELECT application_date, scholarship_application_id
-            FROM scholarship_applications
-            WHERE scholarship_application_id = :current_review
-        )';
-        $next = $pdo->prepare(
-            'SELECT sa.scholarship_application_id ' . $joins . ' WHERE ' . implode(' AND ', $nextWhere)
-            . ' ORDER BY sa.application_date DESC, sa.scholarship_application_id DESC LIMIT 1'
-        );
-        $next->execute($params + ['current_review' => $reviewId]);
-        $nextId = $next->fetchColumn();
+    if (!$continueReview) {
+        $_SESSION['scholarship_review_feedback'] = [
+            'review_id' => null,
+            'message' => 'Scholarship review saved.',
+            'complete' => false,
+        ];
+        redirect('/scholarship_coordinator/scholarship_applications.php' . $listUrl);
     }
+
+    $nextWhere = $where;
+    $nextWhere[] = '(sa.application_date, sa.scholarship_application_id) < (
+        SELECT application_date, scholarship_application_id
+        FROM scholarship_applications
+        WHERE scholarship_application_id = :current_review
+    )';
+    $next = $pdo->prepare(
+        'SELECT sa.scholarship_application_id ' . $joins . ' WHERE ' . implode(' AND ', $nextWhere)
+        . ' ORDER BY sa.application_date DESC, sa.scholarship_application_id DESC LIMIT 1'
+    );
+    $next->execute($params + ['current_review' => $reviewId]);
+    $nextId = $next->fetchColumn();
 
     $targetId = (int) ($nextId ?: $reviewId);
     $_SESSION['scholarship_review_feedback'] = [
         'review_id' => $targetId,
         'message' => $nextId ? 'Previous review saved. Now reviewing the next applicant.' : 'Scholarship review saved.',
-        'complete' => $continueReview && !$nextId,
+        'complete' => !$nextId,
     ];
     redirect('/scholarship_coordinator/scholarship_applications.php?' . http_build_query(
         $filters + ['page' => $page, 'review' => $targetId]
@@ -195,6 +207,7 @@ $applicationsQuery = $pdo->prepare(
         sa.scholarship_application_id,
         sa.application_status,
         sa.remarks,
+        sa.student_message,
         sa.application_date,
         sa.screening_date,
         sa.screening_time,
@@ -252,7 +265,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php if ($success): ?>
 
-        <p class="success-message">
+        <p class="success-message" role="status">
             <?= e($success) ?>
         </p>
 
@@ -655,13 +668,19 @@ require_once __DIR__ . '/../includes/header.php';
                         </fieldset>
 
                         <label>
-                            Remarks
+                            Internal remarks
 
                             <textarea
                                 name="remarks"
                                 rows="2"
                                 placeholder="Review or screening remarks"
                             ><?= e($application['remarks'] ?? '') ?></textarea>
+                        </label>
+                        <label>
+                            Message to student
+                            <textarea name="student_message" rows="3" maxlength="500"
+                                      aria-describedby="student-message-hint"><?= e($error && is_string($_POST['student_message'] ?? null) ? $_POST['student_message'] : ($application['student_message'] ?? '')) ?></textarea>
+                            <small id="student-message-hint" class="muted">The student can read this in My Applications.</small>
                         </label>
 
                         <div class="scholarship-form-footer">

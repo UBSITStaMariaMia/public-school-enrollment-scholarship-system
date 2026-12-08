@@ -1,14 +1,6 @@
 <?php if ($enrollmentApplication['application_status'] === 'Incomplete Requirements'): ?>
     <?php
-    $requirements = array_filter(
-        enrollment_review_documents($enrollmentApplication['enrollment_type'], $enrollmentDocuments),
-        static fn (string $name): bool => in_array(
-            $enrollmentDocuments[$name]['verification_status'] ?? null,
-            [null, 'Not Submitted', 'Rejected'],
-            true
-        ),
-        ARRAY_FILTER_USE_KEY
-    );
+    $requirements = enrollment_documents_needing_followup($enrollmentApplication['enrollment_type'], $enrollmentDocuments);
     ?>
     <div class="application-next-step">
         <?php if ($requirements): ?>

@@ -802,7 +802,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </a>
                 </div>
             </div>
-            <form method="post">
+            <form method="post" data-warn-unsaved>
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="action" value="save_grade_card">
                 <?php if ($assignedSubjects): ?>
@@ -870,6 +870,7 @@ require_once __DIR__ . '/../includes/header.php';
             </form>
         </section>
         <script src="<?= BASE_URL ?>/assets/js/mapeh_grades.js?v=1" defer></script>
+        <script src="<?= BASE_URL ?>/assets/js/unsaved_changes.js?v=1" defer></script>
     <?php endif; ?>
 
     <?php if ($assignedSubjects): ?>

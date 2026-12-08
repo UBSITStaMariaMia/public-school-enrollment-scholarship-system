@@ -183,7 +183,7 @@ require __DIR__ . '/../includes/header.php';
         <?php elseif (!$roster): ?>
             <p class="muted">No active students are enrolled in this subject.</p>
         <?php else: ?>
-            <form method="post" class="class-attendance-form">
+            <form method="post" class="class-attendance-form" data-warn-unsaved>
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="section" value="<?= $sectionId ?>">
                 <input type="hidden" name="subject" value="<?= $subjectId ?>">
@@ -192,6 +192,8 @@ require __DIR__ . '/../includes/header.php';
                     <h2>Grade <?= (int) $section['grade_level'] ?> · <?= e($section['section_name']) ?> · <?= e($subjects[$subjectId]) ?></h2>
                 </div>
                 <p class="muted"><?= e($dateValue->format('j F Y')) ?> · School year <?= e($section['school_year']) ?></p>
+                <?php $markedCount = count(array_filter(array_column($roster, 'attendance_status'))); ?>
+                <p class="muted" role="status" data-attendance-progress data-roster-size="<?= count($roster) ?>"><?= $markedCount ?> of <?= count($roster) ?> marked</p>
                 <div class="table-responsive">
                     <table class="portal-row-table" aria-label="Class attendance roster">
                         <thead><tr><th scope="col">Student</th><th scope="col">Attendance</th></tr></thead>
@@ -226,5 +228,6 @@ require __DIR__ . '/../includes/header.php';
             </form>
         <?php endif; ?>
 </section>
-<script src="<?= BASE_URL ?>/assets/js/teacher_attendance.js?v=2" defer></script>
+<script src="<?= BASE_URL ?>/assets/js/teacher_attendance.js?v=3" defer></script>
+<script src="<?= BASE_URL ?>/assets/js/unsaved_changes.js?v=1" defer></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

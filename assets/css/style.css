@@ -4830,6 +4830,26 @@ body.sidebar-open {
 /* =====================================================
    Migrated from register.php (style block 1)
 ===================================================== */
+.form-card.registration-start {
+    max-width: 40rem;
+}
+
+.registration-progress {
+    margin: 6px 0 16px;
+}
+
+.registration-enrollment-form {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.registration-enrollment-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
 .registration-form-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -6544,6 +6564,11 @@ body.sidebar-open {
     }
 }
 
+@media (min-width: 580px) {
+    .portal-dashboard[data-shortcut-count="2"] .portal-dashboard-links {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 
 .portal-dashboard[data-shortcut-count="4"] {
     container-type: inline-size;
@@ -6666,6 +6691,45 @@ body.sidebar-open {
     .subject-status-form > select {
         flex: 0 0 auto;
     }
+}
+
+.student-dashboard-updates {
+    display: grid;
+    gap: 12px;
+    padding: clamp(16px, 2vw, 24px);
+    margin-block-end: 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+}
+
+.student-dashboard-updates h2 {
+    margin: 0;
+    font-size: 1.125rem;
+}
+
+.student-dashboard-updates .student-attendance-notice {
+    margin: 0;
+}
+
+.student-update-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.student-update-actions .student-update-dismiss {
+    min-inline-size: 44px;
+    padding-inline: 0;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.student-update-read-status {
+    margin-inline-start: 6px;
+    color: var(--muted);
+    font-size: .875rem;
 }
 
 .student-attendance-notice {
@@ -7211,36 +7275,6 @@ body.portal-layout {
 .student-settings-list a:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
-}
-
-.enrollment-record {
-    margin-block-start: 16px;
-    padding: 14px 16px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-}
-
-.enrollment-record summary {
-    color: var(--maroon);
-    cursor: pointer;
-    font-weight: 650;
-    overflow-wrap: anywhere;
-}
-
-.enrollment-record dl {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-    gap: 12px 16px;
-    margin-bottom: 0;
-}
-
-.enrollment-record dt {
-    font-weight: 650;
-}
-
-.enrollment-record dd {
-    margin: 4px 0 0;
-    overflow-wrap: anywhere;
 }
 
 #enrollment-errors h2 {

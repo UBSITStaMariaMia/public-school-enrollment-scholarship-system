@@ -67,13 +67,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php
             $applicationId = (int) $application['application_id'];
             $enrollmentStatus = student_enrollment_status($application);
-            $documents = $documentsByApplication[$applicationId] ?? [];
-
-            $documentMap = [];
-
-            foreach ($documents as $document) {
-                $documentMap[$document['document_type']] = $document;
-            }
+            $documentMap = student_enrollment_document_map($pdo, $applicationId);
             ?>
 
             <div class="application-card portal-application-result" id="enrollment-<?= $applicationId ?>" tabindex="-1" data-portal-dialog-fragment>
@@ -142,7 +136,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                         <?php
                         $document = $documentMap[$documentName] ?? null;
-                        $documentStatus = match ($document['verification_status'] ?? null) {
+                        $documentStatus = !empty($document['student_ready_for_review']) ? 'Ready for recheck' : match ($document['verification_status'] ?? null) {
                             'Accepted' => 'Accepted',
                             'Rejected' => 'Rejected',
                             null => 'Not Available',
@@ -252,6 +246,13 @@ require_once __DIR__ . '/../includes/header.php';
                 $screeningApplication = $scholarship;
                 require __DIR__ . '/../includes/student_screening_next_step.php';
                 ?>
+
+                <?php if (!empty($scholarship['reviewed_at']) && in_array($scholarship['application_status'], ['Approved', 'Rejected'], true)): ?>
+                    <p><strong>Decision updated</strong> <?= e(date('j M Y', strtotime($scholarship['reviewed_at']))) ?></p>
+                <?php endif; ?>
+                <?php if (!empty($scholarship['student_message'])): ?>
+                    <p class="application-decision-note"><strong>Message from the Scholarship Coordinator</strong><br><?= nl2br(e($scholarship['student_message'])) ?></p>
+                <?php endif; ?>
 
                 <?php if ($scholarshipStatus === 'Approved Scholar'): ?>
                     <p class="application-decision-note">The coordinator approved your application for this program. Any stipend is processed separately.</p>

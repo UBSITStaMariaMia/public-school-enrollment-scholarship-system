@@ -3,6 +3,7 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 
 require_role('Student');
 require_once __DIR__ . '/../includes/subject_attendance.php';
+require_once __DIR__ . '/../includes/student_application_status.php';
 
 // Retrieve the student's information.
 $studentQuery = $pdo->prepare(
@@ -62,9 +63,113 @@ if ($student) {
 }
 
 $attendanceUpdate = null;
+$applicationUpdates = [];
+$updateFeedback = null;
 if ($student) {
+    $studentId = (int) $student['student_id'];
+    $enrollment = student_enrollment_applications($pdo, $studentId, true)[0] ?? null;
+    if ($enrollment) {
+        $enrollmentStatus = student_enrollment_status($enrollment);
+        if (in_array($enrollmentStatus, ['Incomplete Requirements', 'Officially Enrolled'], true)) {
+            $anchor = 'enrollment-' . (int) $enrollment['application_id'];
+            $applicationUpdates[$anchor] = [
+                'title' => $enrollmentStatus === 'Incomplete Requirements' ? 'Enrollment requirements to complete' : 'Officially enrolled',
+                'detail' => $enrollmentStatus === 'Officially Enrolled'
+                    ? 'Grade ' . $enrollment['grade_level'] . ' · ' . $enrollment['section_name'] . ' · ' . $enrollment['school_year']
+                    : 'Check the registrar’s instructions and requirements.',
+                'action_required' => $enrollmentStatus === 'Incomplete Requirements',
+                'version' => hash('sha256', serialize([
+                    $enrollmentStatus, $enrollment['reviewed_at'], $enrollment['grade_level'], $enrollment['section_name'], $enrollment['remarks'],
+                ])),
+                'action' => $enrollmentStatus === 'Incomplete Requirements' ? 'View requirements' : 'View enrollment',
+            ];
+        }
+    }
+
+    foreach (student_scholarship_applications($pdo, $studentId) as $scholarship) {
+        if ($scholarship['school_year_status'] !== 'Active') {
+            continue;
+        }
+        $scholarshipStatus = student_scholarship_status($scholarship);
+        if (!in_array($scholarshipStatus, ['For Screening', 'Approved Scholar', 'Rejected', 'Removed from Program'], true)) {
+            continue;
+        }
+        $anchor = 'scholarship-' . (int) $scholarship['scholarship_application_id'];
+        $applicationUpdates[$anchor] = [
+            'title' => match ($scholarshipStatus) {
+                'For Screening' => $scholarship['screening_date'] && $scholarship['screening_time'] && $scholarship['screening_venue']
+                    ? 'Scholarship screening scheduled' : 'For scholarship screening',
+                'Approved Scholar' => 'Scholarship approved',
+                default => 'Scholarship decision available',
+            },
+            'detail' => $scholarship['program_name'] . ' · ' . $scholarship['school_year'],
+            'action_required' => $scholarshipStatus === 'For Screening',
+            'version' => hash('sha256', serialize([
+                $scholarshipStatus, $scholarship['reviewed_at'], $scholarship['screening_date'],
+                $scholarship['screening_time'], $scholarship['screening_venue'], $scholarship['student_message'],
+            ])),
+            'action' => $scholarshipStatus === 'For Screening' ? 'View screening details' : 'View scholarship',
+        ];
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $token = $_POST['csrf_token'] ?? null;
+        $version = $_POST['version'] ?? null;
+        $slot = $_POST['update_slot'] ?? null;
+        $attendanceId = filter_var($_POST['attendance_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $update = is_string($slot) ? ($applicationUpdates[$slot] ?? null) : null;
+        $message = null;
+
+        if (!is_string($token) || !verify_csrf_token($token)) {
+            $error = 'Your session expired. Try again from the dashboard.';
+        } else {
+            $error = 'This update changed. Check the latest updates before trying again.';
+            try {
+                if ($update && $version === $update['version']) {
+                    $markRead = $pdo->prepare('INSERT INTO student_dashboard_update_reads (student_id, update_slot, seen_version)
+                        VALUES (:student, :slot, :version) ON DUPLICATE KEY UPDATE seen_version = VALUES(seen_version)');
+                    $markRead->execute(['student' => $studentId, 'slot' => $slot, 'version' => $version]);
+                    $message = $update['action_required'] ? 'Update marked as read.' : 'Update dismissed.';
+                } elseif ($attendanceId && is_string($version) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{6})?$/D', $version)) {
+                    $dismiss = $pdo->prepare('UPDATE attendance_records SET student_seen_at = UTC_TIMESTAMP(6)
+                        WHERE student_id = :student AND attendance_id = :attendance
+                          AND recorded_at = :version AND student_seen_at IS NULL');
+                    $dismiss->execute(['student' => $studentId, 'attendance' => $attendanceId, 'version' => $version]);
+                    if ($dismiss->rowCount()) {
+                        $message = 'Attendance update dismissed.';
+                    }
+                }
+            } catch (PDOException $exception) {
+                error_log('Student dashboard update: ' . $exception->getMessage());
+                $error = 'Could not save your update preference. Try again.';
+            }
+        }
+
+        $_SESSION['student_dashboard_update_feedback'] = ['message' => $message ?? $error, 'error' => $message === null];
+        redirect('/student/dashboard.php');
+    }
+
+    if (!is_portal_live_refresh()) {
+        $updateFeedback = $_SESSION['student_dashboard_update_feedback'] ?? null;
+        unset($_SESSION['student_dashboard_update_feedback']);
+    }
+
+    if ($applicationUpdates) {
+        $seen = $pdo->prepare('SELECT update_slot, seen_version FROM student_dashboard_update_reads WHERE student_id = :student');
+        $seen->execute(['student' => $studentId]);
+        $seenVersions = $seen->fetchAll(PDO::FETCH_KEY_PAIR);
+        foreach ($applicationUpdates as $slot => $update) {
+            $isRead = ($seenVersions[$slot] ?? null) === $update['version'];
+            if ($isRead && !$update['action_required']) {
+                unset($applicationUpdates[$slot]);
+            } else {
+                $applicationUpdates[$slot]['is_read'] = $isRead;
+            }
+        }
+    }
+
     $unseenAttendance = $pdo->prepare(
-        'SELECT a.attendance_date, a.attendance_status, a.recorded_at, s.subject_name
+        'SELECT a.attendance_id, a.attendance_date, a.attendance_status, a.recorded_at, s.subject_name
          FROM attendance_records a
          LEFT JOIN subjects s ON s.subject_id = a.subject_id
          WHERE a.student_id = :student AND a.recorded_at IS NOT NULL AND a.student_seen_at IS NULL
@@ -79,24 +184,8 @@ $pageTitle = 'Student Dashboard';
 $dashboardDisplayName = $studentName;
 
 require_once __DIR__ . '/../includes/header.php';
-?>
-<div data-live-region="Attendance updates">
-    <?php if ($attendanceUpdate): ?>
-        <div class="alert portal-list-toolbar student-attendance-notice">
-            <div>
-                <strong>Attendance update</strong>
-                <p><?= e($attendanceUpdate['subject_name'] ?? 'General Attendance') ?> ·
-                    <?= e(date('j M Y', strtotime($attendanceUpdate['attendance_date']))) ?> ·
-                    <strong><?= e($attendanceUpdate['attendance_status']) ?></strong>
-                </p>
-                <p class="muted">Recorded <?= e(format_attendance_recorded_at($attendanceUpdate['recorded_at'])) ?> PHT</p>
-            </div>
-            <a class="button button-outline" href="<?= BASE_URL ?>/student/records.php?view=attendance#my-attendance">View Attendance</a>
-        </div>
-    <?php endif; ?>
-</div>
-<?php
 $dashboardLinks = $studentDashboardLinks;
 $dashboardIntro = 'Submit applications, check their status, and view your school records.';
+$dashboardUpdatesView = __DIR__ . '/../includes/student_dashboard_updates.php';
 require __DIR__ . '/../includes/dashboard_shortcuts.php';
 require_once __DIR__ . '/../includes/footer.php';

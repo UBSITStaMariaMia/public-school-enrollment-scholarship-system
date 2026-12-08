@@ -7,11 +7,13 @@ require_role('Student');
 $userId = (int) current_user()['user_id'];
 $errors = [];
 require_once __DIR__ . '/../includes/student_application_status.php';
+require_once __DIR__ . '/../includes/enrollment_documents.php';
+require_once __DIR__ . '/../includes/registered_enrollment_grade.php';
+require_once __DIR__ . '/../includes/continuing_enrollment_grade.php';
 
 /* Get student information */
 $studentQuery = $pdo->prepare(
-    'SELECT student_id, lrn, first_name, middle_name, last_name,
-            birth_date, contact_number, current_address
+    'SELECT student_id, lrn, readmission_status
      FROM students
      WHERE user_id = :user_id
      LIMIT 1'
@@ -25,53 +27,43 @@ if (!$student) {
 }
 
 $studentId = (int) $student['student_id'];
-$studentLrn = (string) ($student['lrn'] ?? '');
+$deficiencies = student_enrollment_deficiencies($student);
 
 /* Get active school year */
-$yearQuery = $pdo->query(
-    "SELECT school_year_id, school_year
-     FROM school_years
-     WHERE status = 'Active'
-     ORDER BY school_year_id DESC
-     LIMIT 1"
-);
-$schoolYear = $yearQuery->fetch();
+$schoolYear = active_enrollment_school_year($pdo);
 
 if (!$schoolYear) {
     exit('There is currently no active school year. Please contact the school administrator.');
 }
 
-/* Get available grade levels */
-$gradeQuery = $pdo->query(
-    'SELECT grade_level_id, grade_level
-     FROM grade_levels
-     ORDER BY grade_level_id ASC'
-);
-$gradeLevels = $gradeQuery->fetchAll();
-require_once __DIR__ . '/../includes/continuing_enrollment_grade.php';
+$schoolYearId = (int) $schoolYear['school_year_id'];
+$gradeLevels = junior_high_enrollment_grades($pdo);
 $continuingGradeId = continuing_enrollment_grade($pdo, $studentId, $schoolYear['school_year'], $gradeLevels);
+$registrationGradeId = registered_enrollment_grade($pdo, $studentId, $schoolYearId);
+$enrollmentGradeId = $registrationGradeId ?? $continuingGradeId;
+$enrollmentGrade = $gradeLevels[$enrollmentGradeId]['grade_level'] ?? null;
+$currentEnrollment = student_enrollment_applications($pdo, $studentId, true)[0] ?? null;
 
 /* Required documents */
-require_once __DIR__ . '/../includes/enrollment_documents.php';
 $documentOptions = enrollment_document_options();
 $requiredDocuments = array_keys($documentOptions);
 
 /* Form values */
 $allowedTypes = require __DIR__ . '/../includes/enrollment_types.php';
+if ((int) $enrollmentGrade !== 7) {
+    $allowedTypes = array_diff($allowedTypes, ['Incoming Grade 7']);
+}
+if ($continuingGradeId === null) {
+    $allowedTypes = array_diff($allowedTypes, ['Continuing Student']);
+}
 $values = [
     'enrollment_type' => '',
-    'requested_grade_level_id' => '',
     'available_documents' => []
 ];
 
 /* Handle form submission */
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    foreach (['enrollment_type', 'requested_grade_level_id'] as $field) {
-        $values[$field] = is_string($_POST[$field] ?? null)
-            ? trim($_POST[$field])
-            : $values[$field];
-    }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$deficiencies && $enrollmentGrade !== null) {
+    $values['enrollment_type'] = is_string($_POST['enrollment_type'] ?? null) ? trim($_POST['enrollment_type']) : '';
 
     $submittedDocuments = $_POST['available_documents'] ?? [];
     if (is_array($submittedDocuments)) {
@@ -83,51 +75,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Your session expired. Please refresh the page and try again.';
     }
 
-    /* Validate LRN */
-    if (!preg_match('/^[0-9]{12}$/D', $studentLrn)) {
-        $errors['student-lrn'] = 'Your student record needs a valid 12-digit LRN. Please contact the Registrar before submitting.';
-    }
-
     /* Validate enrollment type */
     if (!in_array($values['enrollment_type'], $allowedTypes, true)) {
         $errors['enrollment-type'] = 'Select a valid enrollment type.';
     }
 
-    /* Validate requested grade level */
-    if ($values['enrollment_type'] === 'Continuing Student') {
-        $values['requested_grade_level_id'] = (string) $continuingGradeId;
-    }
-    $selectedGrade = null;
-
-    foreach ($gradeLevels as $grade) {
-        if ((string) $grade['grade_level_id'] === $values['requested_grade_level_id']) {
-            $selectedGrade = $grade;
-            break;
-        }
+    if (isset($_POST['requested_grade_level_id']) && $_POST['requested_grade_level_id'] !== (string) $enrollmentGradeId) {
+        $errors['requested-grade'] = 'Submit the grade recorded for you. Contact the registrar if it needs correction.';
     }
 
-    if (!$selectedGrade) {
-        $errors['requested-grade'] = $values['enrollment_type'] === 'Continuing Student'
-            ? 'Your next grade could not be determined. Contact the registrar before submitting.'
-            : 'Select a valid grade level.';
-    } elseif ($values['enrollment_type'] === 'Incoming Grade 7' && (int) $selectedGrade['grade_level'] !== 7) {
-        $errors['requested-grade'] = 'Incoming Grade 7 applications must request Grade 7.';
-    }
-
-    /* Check duplicate enrollment */
-    $duplicateCheck = $pdo->prepare(
-        'SELECT COUNT(*)
-         FROM enrollment_applications
-         WHERE student_id = :student_id
-           AND school_year_id = :school_year_id'
-    );
-
-    $duplicateCheck->execute([
-        'student_id' => $studentId,
-        'school_year_id' => $schoolYear['school_year_id']
-    ]);
-
-    if ((int) $duplicateCheck->fetchColumn() > 0) {
+    if ($currentEnrollment) {
         $errors[] = 'You already have an enrollment application for this school year. Please check My Applications.';
     }
 
@@ -150,6 +107,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         try {
             $pdo->beginTransaction();
+            $enrollmentRecord = $pdo->prepare('SELECT lrn, readmission_status FROM students WHERE student_id = :student FOR UPDATE');
+            $enrollmentRecord->execute(['student' => $studentId]);
+            $currentStudent = $enrollmentRecord->fetch();
+            if (!$currentStudent) {
+                throw new RuntimeException('Student record not found.');
+            }
+            $deficiencies = student_enrollment_deficiencies($currentStudent);
+            if ($deficiencies) {
+                throw new RuntimeException('Enrollment record has outstanding deficiencies.');
+            }
+            $studentLrn = (string) $currentStudent['lrn'];
+            if (enrollment_application_exists($pdo, $studentId, $schoolYearId)) {
+                throw new RuntimeException('You already have an enrollment application for this school year.');
+            }
+            $confirmedGradeId = registered_enrollment_grade($pdo, $studentId, $schoolYearId)
+                ?? continuing_enrollment_grade($pdo, $studentId, $schoolYear['school_year'], $gradeLevels);
+            if ($confirmedGradeId !== $enrollmentGradeId || (int) (active_enrollment_school_year($pdo)['school_year_id'] ?? 0) !== $schoolYearId) {
+                throw new RuntimeException('The recorded grade or school year changed. Reload the page before submitting.');
+            }
 
             /* Create enrollment application */
             $applicationInsert = $pdo->prepare(
@@ -175,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'school_year_id' => $schoolYear['school_year_id'],
                 'lrn' => $studentLrn,
                 'enrollment_type' => $values['enrollment_type'],
-                'grade_level_id' => $values['requested_grade_level_id'],
+                'grade_level_id' => $enrollmentGradeId,
                 'application_status' => 'Pending Review'
             ]);
 
@@ -213,20 +189,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $pdo->commit();
+            redirect('/student/new_enrollment.php');
 
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
-            error_log('Enrollment submission error: ' . $exception->getMessage());
-
-            $errors[] = 'Your application could not be submitted. Please try again.';
+            if (!$deficiencies) {
+                if (get_class($exception) === RuntimeException::class) {
+                    $errors[] = $exception->getMessage();
+                } else {
+                    error_log('Enrollment submission error: ' . $exception->getMessage());
+                    $errors[] = 'Your application could not be submitted. Please try again.';
+                }
+            }
         }
     }
 }
-
-$currentEnrollment = student_enrollment_applications($pdo, $studentId, true)[0] ?? null;
 
 $fieldError = static fn (string $field): string => isset($errors[$field])
     ? '<span class="enrollment-field-error" id="' . e($field) . '-error">' . e($errors[$field]) . '</span>'
@@ -292,7 +272,26 @@ require_once __DIR__ . '/../includes/header.php';
         </section>
     <?php endif; ?>
 
-    <?php if (!$currentEnrollment): ?>
+    <?php if ($deficiencies && (!$currentEnrollment || $currentEnrollment['application_status'] !== 'Approved')): ?>
+        <section class="application-next-step" aria-labelledby="enrollment-deficiencies">
+            <h2 id="enrollment-deficiencies">Enrollment needs attention</h2>
+            <ul>
+                <?php foreach ($deficiencies as $deficiency): ?>
+                    <li><?= e($deficiency) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <p>Contact the Registrar’s Office to clear these items before enrolling through the portal.</p>
+        </section>
+    <?php endif; ?>
+
+    <?php if (!$currentEnrollment && !$deficiencies && $enrollmentGrade === null): ?>
+        <section class="application-next-step" aria-labelledby="missing-enrollment-grade">
+            <h2 id="missing-enrollment-grade">Grade level needs confirmation</h2>
+            <p>Ask the Registrar’s Office to confirm your grade level for this school year before submitting.</p>
+        </section>
+    <?php endif; ?>
+
+    <?php if (!$currentEnrollment && !$deficiencies && $enrollmentGrade !== null): ?>
     <form method="post" class="form-grid enrollment-form">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
 
@@ -311,37 +310,18 @@ require_once __DIR__ . '/../includes/header.php';
                     </option>
                 <?php endforeach; ?>
             </select>
-            <small>Choose Continuing Student if you already study at this school and are enrolling for the next school year.</small>
+            <?php if (in_array('Continuing Student', $allowedTypes, true)): ?>
+                <small>Choose Continuing Student if you already study at this school and are enrolling for the next school year.</small>
+            <?php endif; ?>
             <?= $fieldError('enrollment-type') ?>
         </label>
 
         <label>
-            <span><span class="student-required" aria-hidden="true">*</span> Grade Level to Enroll</span>
-            <select id="requested-grade" name="requested_grade_level_id" required aria-describedby="enrollment-grade-hint<?= isset($errors['requested-grade']) ? ' requested-grade-error' : '' ?>" <?= isset($errors['requested-grade']) ? 'aria-invalid="true"' : '' ?>>
-                <option value="">Select grade level</option>
-
-                <?php foreach ($gradeLevels as $grade): ?>
-                    <option data-grade-level="<?= e($grade['grade_level']) ?>" value="<?= (int) $grade['grade_level_id'] ?>"
-                        <?= $values['requested_grade_level_id'] === (string) $grade['grade_level_id'] ? 'selected' : '' ?>>
-                        Grade <?= e($grade['grade_level']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-            <small id="enrollment-grade-hint" aria-live="polite"></small>
+            <span>Grade Level to Enroll</span>
+            <input id="requested-grade" type="text" value="Grade <?= e($enrollmentGrade) ?>" readonly aria-describedby="enrollment-grade-hint<?= isset($errors['requested-grade']) ? ' requested-grade-error' : '' ?>">
+            <small id="enrollment-grade-hint"><?= $registrationGradeId ? 'Recorded by the registrar for this school year.' : 'Based on your previous enrollment record.' ?></small>
             <?= $fieldError('requested-grade') ?>
         </label>
-
-        <details class="enrollment-record" <?= isset($errors['student-lrn']) ? 'open' : '' ?>>
-            <summary data-live-region="Enrollment learner reference number">Your student record · LRN <?= e($studentLrn ?: 'missing') ?></summary>
-            <p class="muted" id="student-lrn" tabindex="-1">Contact the registrar to correct your student record.</p>
-            <?= $fieldError('student-lrn') ?>
-            <dl data-live-region="Enrollment student information">
-                <div><dt>Full Name</dt><dd><?= e(trim($student['first_name'] . ' ' . ($student['middle_name'] ?? '') . ' ' . $student['last_name'])) ?></dd></div>
-                <div><dt>Date of Birth</dt><dd><?= e($student['birth_date'] ?? '') ?></dd></div>
-                <div><dt>Contact Number</dt><dd><?= e($student['contact_number'] ?? '') ?></dd></div>
-                <div><dt>Current Address</dt><dd><?= e($student['current_address'] ?? '') ?></dd></div>
-            </dl>
-        </details>
 
         <p class="portal-enrollment-note" data-enrollment-confirmation hidden>Confirm your intent to continue at this school. For minors, a parent or legal guardian must submit the official confirmation slip through the registrar’s authorized channel.</p>
         <div class="portal-enrollment-documents" data-enrollment-documents>

@@ -5,7 +5,7 @@ function student_enrollment_applications(PDO $pdo, int $studentId, bool $activeO
     $yearFilter = $activeOnly ? "AND sy.status = 'Active'" : '';
     $limit = $activeOnly ? 'LIMIT 1' : '';
     $query = $pdo->prepare("SELECT ea.application_id, ea.lrn, ea.enrollment_type, ea.application_status,
-            ea.remarks, sy.school_year, sy.status AS school_year_status, gl.grade_level, sec.section_name
+            ea.remarks, ea.reviewed_at, sy.school_year, sy.status AS school_year_status, gl.grade_level, sec.section_name
         FROM enrollment_applications ea
         JOIN school_years sy ON sy.school_year_id = ea.school_year_id
         JOIN grade_levels gl ON gl.grade_level_id = ea.requested_grade_level_id
@@ -27,7 +27,7 @@ function student_scholarship_applications(PDO $pdo, int $studentId, bool $active
     $limit = $activeOnly ? 'LIMIT 1' : '';
     $query = $pdo->prepare("SELECT sa.scholarship_application_id, sa.application_status,
             sa.screening_date, sa.screening_time, sa.screening_venue, sa.screening_attendance,
-            sp.program_name, sy.school_year,
+            sa.student_message, sa.reviewed_at, sp.program_name, sy.school_year, sy.status AS school_year_status,
             (SELECT sm.participation_status
              FROM scholarship_monitoring sm
              WHERE sm.scholarship_application_id = sa.scholarship_application_id
@@ -69,7 +69,7 @@ function student_application_status_class(string $status): string
     return match ($status) {
         'Approved', 'Officially Enrolled', 'Enrollment Confirmed', 'Approved Scholar', 'Accepted', 'Available' => 'status-approved',
         'Rejected', 'Removed from Program' => 'status-rejected',
-        'Approved. Section pending', 'Pending Review', 'For Screening', 'For Verification', 'Awaiting Submission' => 'status-pending',
+        'Approved. Section pending', 'Pending Review', 'For Screening', 'For Verification', 'Awaiting Submission', 'Ready for recheck' => 'status-pending',
         'Not Available', 'Incomplete Requirements', 'Not Submitted' => 'status-incomplete',
         default => 'status-default',
     };

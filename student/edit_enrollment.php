@@ -9,6 +9,8 @@ $errors = [];
 $success = '';
 
 require_once __DIR__ . '/../includes/enrollment_documents.php';
+require_once __DIR__ . '/../includes/registered_enrollment_grade.php';
+require_once __DIR__ . '/../includes/continuing_enrollment_grade.php';
 $documentOptions = enrollment_document_options();
 $requiredDocuments = array_keys($documentOptions);
 
@@ -52,11 +54,16 @@ $applicationQuery = $pdo->prepare(
         ea.school_year_id,
         ea.enrollment_type,
         ea.requested_grade_level_id,
+        gl.grade_level,
         ea.application_status,
+        ea.remarks,
+        ea.reviewed_at,
         sy.school_year
      FROM enrollment_applications ea
      INNER JOIN school_years sy
         ON ea.school_year_id = sy.school_year_id
+     INNER JOIN grade_levels gl
+        ON gl.grade_level_id = ea.requested_grade_level_id
      WHERE ea.application_id = :application_id
        AND ea.student_id = :student_id
      LIMIT 1'
@@ -77,44 +84,30 @@ if (!$application) {
 $needsRequirements = $application['application_status'] === 'Incomplete Requirements';
 $canEdit = $needsRequirements || $application['application_status'] === 'Pending Review';
 
-/* Get grade levels */
-$gradeQuery = $pdo->query(
-    'SELECT grade_level_id, grade_level
-     FROM grade_levels
-     ORDER BY grade_level_id ASC'
-);
-
-$gradeLevels = $gradeQuery->fetchAll();
-require_once __DIR__ . '/../includes/continuing_enrollment_grade.php';
-$continuingGradeId = continuing_enrollment_grade($pdo, $studentId, $application['school_year'], $gradeLevels);
-
-/* Get existing supporting documents */
-$documentQuery = $pdo->prepare(
-    'SELECT document_type, file_path, verification_status, remarks
-     FROM enrollment_documents
-     WHERE application_id = :application_id'
-);
-
-$documentQuery->execute([
-    'application_id' => $applicationId
-]);
-
-$existingDocuments = [];
-
-foreach ($documentQuery->fetchAll() as $document) {
-    $existingDocuments[$document['document_type']] = $document;
+$enrollmentGradeId = (int) $application['requested_grade_level_id'];
+if ((int) $application['grade_level'] !== 7 && $application['enrollment_type'] !== 'Incoming Grade 7') {
+    $allowedTypes = array_diff($allowedTypes, ['Incoming Grade 7']);
 }
+if ($application['enrollment_type'] !== 'Continuing Student'
+    && continuing_enrollment_grade($pdo, $studentId, $application['school_year'], junior_high_enrollment_grades($pdo)) === null) {
+    $allowedTypes = array_diff($allowedTypes, ['Continuing Student']);
+}
+
+$existingDocuments = student_enrollment_document_map($pdo, $applicationId);
+$followupDocuments = $needsRequirements
+    ? enrollment_documents_needing_followup($application['enrollment_type'], $existingDocuments)
+    : [];
+$readyDocuments = [];
 
 /* Initial form values */
 $values = [
     'enrollment_type' => $application['enrollment_type'],
-    'requested_grade_level_id' => (string) $application['requested_grade_level_id'],
     'available_documents' => []
 ];
 
 /* Preselect documents already recorded for this application. */
 foreach ($requiredDocuments as $index => $documentName) {
-    if (isset($existingDocuments[$documentName])) {
+    if (isset($existingDocuments[$documentName]) && !isset($followupDocuments[$documentName])) {
         $values['available_documents'][] = (string) $index;
     }
 }
@@ -126,10 +119,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'This application can no longer be edited.';
     }
 
-    $values['enrollment_type'] = trim($_POST['enrollment_type'] ?? '');
-    $values['requested_grade_level_id'] = trim(
-        $_POST['requested_grade_level_id'] ?? ''
-    );
+    $submittedType = $_POST['enrollment_type'] ?? '';
+    $values['enrollment_type'] = $needsRequirements
+        ? $application['enrollment_type']
+        : (is_string($submittedType) ? trim($submittedType) : '');
 
     $submittedDocuments = $_POST['available_documents'] ?? [];
 
@@ -144,6 +137,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Your session expired. Please refresh the page and try again.';
     }
 
+    if ($needsRequirements) {
+        $readyDocuments = is_array($_POST['ready_documents'] ?? null) ? $_POST['ready_documents'] : [];
+        $readyDocuments = array_values(array_unique(array_filter($readyDocuments, 'is_string')));
+
+        if (array_diff($readyDocuments, array_keys($followupDocuments))) {
+            $errors[] = 'Select only documents listed under Requirements to complete.';
+        } elseif ($followupDocuments && !$readyDocuments) {
+            $errors[] = 'Select a document that is ready for the registrar to check.';
+        } elseif (!$followupDocuments && ($_POST['confirm_registrar_followup'] ?? '') !== '1') {
+            $errors[] = 'Confirm that you have addressed the registrar’s request.';
+        }
+    }
+
     /* Validate LRN */
     if (!preg_match('/^[0-9]{12}$/D', $studentLrn)) {
         $errors[] = 'Your student record needs a valid 12-digit LRN. Please contact the Registrar before saving.';
@@ -154,25 +160,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Select a valid enrollment type.';
     }
 
-    /* Validate grade level */
-    if ($values['enrollment_type'] === 'Continuing Student') {
-        $values['requested_grade_level_id'] = (string) $continuingGradeId;
-    }
-    $selectedGrade = null;
-
-    foreach ($gradeLevels as $grade) {
-        if ((string) $grade['grade_level_id'] === $values['requested_grade_level_id']) {
-            $selectedGrade = $grade;
-            break;
-        }
-    }
-
-    if (!$selectedGrade) {
-        $errors[] = $values['enrollment_type'] === 'Continuing Student'
-            ? 'Your next grade could not be determined. Contact the registrar before saving.'
-            : 'Select a valid grade level.';
-    } elseif ($values['enrollment_type'] === 'Incoming Grade 7' && (int) $selectedGrade['grade_level'] !== 7) {
-        $errors[] = 'Incoming Grade 7 applications must request Grade 7.';
+    if (isset($_POST['requested_grade_level_id']) && $_POST['requested_grade_level_id'] !== (string) $enrollmentGradeId) {
+        $errors[] = 'The grade recorded on this application can only be corrected by the registrar.';
     }
 
     if ($values['enrollment_type'] === 'Continuing Student') {
@@ -184,7 +173,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($values['available_documents'] as $selectedIndex) {
         if (
             !ctype_digit($selectedIndex) ||
-            !isset($applicableDocuments[$requiredDocuments[(int) $selectedIndex] ?? ''])
+            !isset($applicableDocuments[$requiredDocuments[(int) $selectedIndex] ?? '']) ||
+            isset($followupDocuments[$requiredDocuments[(int) $selectedIndex] ?? ''])
         ) {
             $errors[] = 'An invalid supporting document was selected.';
         }
@@ -195,12 +185,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
 
+            $lockApplication = $pdo->prepare('SELECT application_status, enrollment_type, requested_grade_level_id, reviewed_at
+                FROM enrollment_applications WHERE application_id = :id AND student_id = :student FOR UPDATE');
+            $lockApplication->execute(['id' => $applicationId, 'student' => $studentId]);
+            $lockedApplication = $lockApplication->fetch();
+            if (!$lockedApplication || $lockedApplication['application_status'] !== $application['application_status']
+                || $lockedApplication['enrollment_type'] !== $application['enrollment_type']
+                || (int) $lockedApplication['requested_grade_level_id'] !== $enrollmentGradeId
+                || $lockedApplication['reviewed_at'] !== $application['reviewed_at']) {
+                throw new RuntimeException('The registrar updated your application. Reload this page to see the latest requirements.');
+            }
+            $existingDocuments = student_enrollment_document_map($pdo, $applicationId, true);
+            $currentFollowup = $needsRequirements
+                ? enrollment_documents_needing_followup($application['enrollment_type'], $existingDocuments)
+                : [];
+            if ($currentFollowup !== $followupDocuments) {
+                throw new RuntimeException('The requirements changed. Reload this page before resubmitting.');
+            }
+
             /* Update enrollment information */
             $updateApplication = $pdo->prepare(
                 'UPDATE enrollment_applications
                  SET lrn = :lrn,
                      enrollment_type = :enrollment_type,
-                     requested_grade_level_id = :grade_level_id,
                      application_status = :updated_status
                  WHERE application_id = :application_id
                    AND student_id = :student_id
@@ -210,7 +217,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $updateApplication->execute([
                 'lrn' => $studentLrn,
                 'enrollment_type' => $values['enrollment_type'],
-                'grade_level_id' => $values['requested_grade_level_id'],
                 'application_id' => $applicationId,
                 'student_id' => $studentId,
                 'updated_status' => 'Pending Review',
@@ -271,13 +277,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                    AND document_type = :document_type
                    AND file_path IS NULL
                    AND verification_status = 'Not Submitted'
+                   AND student_ready_for_review = 0
                    AND uploaded_at IS NULL"
             );
 
             $selectedIndexes = array_flip($values['available_documents']);
 
             foreach ($requiredDocuments as $index => $documentName) {
-                if (!isset($applicableDocuments[$documentName])) {
+                if (!isset($applicableDocuments[$documentName]) || isset($followupDocuments[$documentName])) {
                     continue;
                 }
                 $isSelected = isset($selectedIndexes[(string) $index]);
@@ -298,18 +305,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            if ($readyDocuments) {
+                $markReady = $pdo->prepare('UPDATE enrollment_documents
+                    SET student_ready_for_review = 1
+                    WHERE application_id = :application_id AND document_type = :document_type');
+                foreach ($readyDocuments as $documentName) {
+                    $params = ['application_id' => $applicationId, 'document_type' => $documentName];
+                    if (!isset($existingDocuments[$documentName])) {
+                        $insertDocument->execute($params + [
+                            'verification_status' => 'Not Submitted',
+                            'remarks' => null,
+                        ]);
+                    }
+                    $markReady->execute($params);
+                }
+            }
+
             $pdo->commit();
 
-            redirect('/student/my_applications.php?updated=1');
+            redirect('/student/my_applications.php?updated=1#enrollment-' . $applicationId);
 
         } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
-            error_log('Enrollment update error: ' . $exception->getMessage());
-
-            $errors[] = 'Your application could not be updated. Please try again.';
+            if (get_class($exception) === RuntimeException::class) {
+                $errors[] = $exception->getMessage();
+            } else {
+                error_log('Enrollment update error: ' . $exception->getMessage());
+                $errors[] = 'Your application could not be updated. Please try again.';
+            }
         }
     }
 }
@@ -330,11 +356,6 @@ require_once __DIR__ . '/../includes/header.php';
 
     <h1>Edit Enrollment Application</h1>
 
-    <p class="muted">
-        Update your enrollment information and indicate which supporting
-        documents you currently have.
-    </p>
-
     <div class="alert alert-success">
         Application #<?= $applicationId ?>
         <br>
@@ -353,11 +374,16 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php else: ?>
 
-        <?php foreach ($errors as $message): ?>
-            <div class="alert alert-error">
-                <?= e($message) ?>
+        <?php if ($errors): ?>
+            <div class="alert alert-error" role="alert">
+                <h2>Check your application</h2>
+                <ul>
+                    <?php foreach ($errors as $message): ?>
+                        <li><?= e($message) ?></li>
+                    <?php endforeach; ?>
+                </ul>
             </div>
-        <?php endforeach; ?>
+        <?php endif; ?>
 
         <form method="post" class="form-grid">
 
@@ -369,7 +395,40 @@ require_once __DIR__ . '/../includes/header.php';
                    name="application_id"
                    value="<?= $applicationId ?>">
 
-            <h2>1. Enrollment Information</h2>
+            <?php if ($needsRequirements): ?>
+                <fieldset class="document-checklist">
+                    <legend>Requirements to complete</legend>
+                    <?php if (!empty($application['remarks'])): ?>
+                        <p><strong>Registrar’s instructions</strong><br><?= e($application['remarks']) ?></p>
+                    <?php endif; ?>
+                    <?php if ($followupDocuments): ?>
+                        <p class="muted">Bring the requested documents to the Registrar’s Office, unless the registrar gave you different instructions. Select each document that is ready for the registrar to check.</p>
+                        <?php foreach ($followupDocuments as $documentName => $documentLabel): ?>
+                            <div class="document-checklist-item">
+                                <label class="document-checkbox">
+                                    <input type="checkbox" name="ready_documents[]" value="<?= e($documentName) ?>"
+                                           <?= in_array($documentName, $readyDocuments, true) ? 'checked' : '' ?>>
+                                    <span><?= e($documentLabel) ?></span>
+                                </label>
+                                <?php $document = $existingDocuments[$documentName] ?? []; ?>
+                                <p class="muted"><?= ($document['verification_status'] ?? '') === 'Rejected' ? 'Needs correction' : 'Awaiting submission' ?>
+                                    <?php if (!empty($document['remarks'])): ?>
+                                        · <?= e($document['remarks']) ?>
+                                    <?php endif; ?>
+                                </p>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <label class="document-checkbox">
+                            <input type="checkbox" name="confirm_registrar_followup" value="1" required
+                                   <?= ($_POST['confirm_registrar_followup'] ?? '') === '1' ? 'checked' : '' ?>>
+                            <span>I have addressed the registrar’s request.</span>
+                        </label>
+                    <?php endif; ?>
+                </fieldset>
+            <?php endif; ?>
+
+            <h2>Enrollment Information</h2>
 
             <label>
                 <span>Learner Reference Number (LRN)</span>
@@ -387,6 +446,10 @@ require_once __DIR__ . '/../includes/header.php';
             <label>
                 <span><span class="student-required" aria-hidden="true">*</span> Enrollment Type</span>
 
+                <?php if ($needsRequirements): ?>
+                    <input type="hidden" name="enrollment_type" value="<?= e($values['enrollment_type']) ?>">
+                    <input type="text" value="<?= e($values['enrollment_type']) ?>" readonly>
+                <?php else: ?>
                 <select name="enrollment_type" required>
                     <option value="">Select enrollment type</option>
 
@@ -398,23 +461,12 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
 
                 </select>
+                <?php endif; ?>
             </label>
 
             <label>
-                <span><span class="student-required" aria-hidden="true">*</span> Grade Level to Enroll</span>
-
-                <select name="requested_grade_level_id" required aria-describedby="enrollment-grade-hint">
-                    <option value="">Select grade level</option>
-
-                    <?php foreach ($gradeLevels as $grade): ?>
-                        <option data-grade-level="<?= e($grade['grade_level']) ?>" value="<?= (int) $grade['grade_level_id'] ?>"
-                            <?= $values['requested_grade_level_id'] === (string) $grade['grade_level_id'] ? 'selected' : '' ?>>
-                            Grade <?= e($grade['grade_level']) ?>
-                        </option>
-                    <?php endforeach; ?>
-
-                </select>
-                <small id="enrollment-grade-hint" aria-live="polite"></small>
+                <span>Grade Level to Enroll</span>
+                <input type="text" value="Grade <?= e($application['grade_level']) ?>" readonly>
             </label>
 
             <p class="portal-enrollment-note" data-enrollment-confirmation hidden>Confirm your intent to continue at this school. For minors, a parent or legal guardian must submit the official confirmation slip through the registrar’s authorized channel.</p>
@@ -425,6 +477,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <div class="document-checklist">
                     <?php foreach ($requiredDocuments as $index => $documentName): ?>
+                        <?php if (isset($followupDocuments[$documentName])) { continue; } ?>
                         <?php $isSelected = in_array((string) $index, $values['available_documents'], true); ?>
 
                         <div class="document-checklist-item" <?= $index === 0 ? 'data-enrollment-identity' : '' ?>>

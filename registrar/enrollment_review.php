@@ -154,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($documentChanges) {
             $documentCheck = $pdo->prepare(
-                'SELECT document_id, document_type, verification_status, remarks
+                'SELECT document_id, document_type, verification_status, remarks, student_ready_for_review
                  FROM enrollment_documents
                  WHERE application_id = :application_id
                  FOR UPDATE'
@@ -163,7 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $applicationDocuments = array_column($documentCheck->fetchAll(), null, 'document_id');
             $documentUpdate = $pdo->prepare(
                 'UPDATE enrollment_documents
-                 SET verification_status = :status, remarks = :remarks
+                 SET verification_status = :status, remarks = :remarks, student_ready_for_review = 0
                  WHERE document_id = :document_id AND application_id = :application_id'
             );
 
@@ -186,7 +186,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $savedStatus = in_array($document['verification_status'], ['Not Submitted', 'Submitted'], true)
                     ? 'For Verification'
                     : $document['verification_status'];
-                if ($documentStatus !== $savedStatus || $documentRemarks !== $document['remarks']) {
+                if ($documentStatus !== $savedStatus || $documentRemarks !== $document['remarks']
+                    || (!empty($document['student_ready_for_review']) && $status !== 'Pending Review')) {
                     $documentUpdate->execute([
                         'status' => $documentStatus,
                         'remarks' => $documentRemarks,
@@ -194,6 +195,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'application_id' => $id
                     ]);
                 }
+            }
+        }
+
+        if ($status === 'Approved' && $reviewApplication['application_status'] !== 'Approved') {
+            $approvalRecord = $pdo->prepare('SELECT lrn, readmission_status FROM students WHERE student_id = :student FOR UPDATE');
+            $approvalRecord->execute(['student' => $reviewApplication['student_id']]);
+            $record = $approvalRecord->fetch();
+            $deficiencies = $record ? student_enrollment_deficiencies($record) : ['Student record not found.'];
+            if ($deficiencies) {
+                throw new RuntimeException('Clear the enrollment deficiencies before approving. ' . implode(' ', $deficiencies));
+            }
+
+            $verification = $pdo->prepare("SELECT 1 FROM enrollment_documents
+                WHERE application_id = :id AND verification_status = 'Rejected' LIMIT 1");
+            $verification->execute(['id' => $id]);
+            if ($verification->fetchColumn()) {
+                throw new RuntimeException('Resolve the rejected documents before approving enrollment.');
             }
         }
 
@@ -488,7 +506,8 @@ if ($applicationIds) {
             application_id,
             document_type,
             verification_status,
-            remarks
+            remarks,
+            student_ready_for_review
          FROM enrollment_documents
          WHERE application_id IN ($placeholders)"
     );
@@ -1049,6 +1068,9 @@ require_once __DIR__ . '/../includes/header.php';
                                 <div class="enrollment-review-document">
                                     <strong><?= e($documentLabel) ?></strong>
                                     <?php if ($document): ?>
+                                        <?php if (!empty($document['student_ready_for_review'])): ?>
+                                            <p class="muted"><strong>Student marked this ready for recheck.</strong> Verify the document before changing its status.</p>
+                                        <?php endif; ?>
                                         <?php
                                         $documentId = (int) $document['document_id'];
                                         $currentDocumentStatus = $document['verification_status'];

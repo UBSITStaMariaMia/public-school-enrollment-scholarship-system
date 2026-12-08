@@ -142,7 +142,10 @@ if ($sidebarRole === 'System Administrator') {
 }
 
 require_once __DIR__ . '/announcement_indicator.php';
-$unseenAnnouncements = portal_unseen_announcements($pdo, $sidebarUserId, $viewedAnnouncements ?? []);
+$trackUnreadAnnouncements = $sidebarUserId > 0 && $sidebarRole !== 'School Registrar';
+$unseenAnnouncements = $trackUnreadAnnouncements
+    ? portal_unseen_announcements($pdo, $sidebarUserId, $viewedAnnouncements ?? [])
+    : 0;
 
 $sidebarRelatedPages = [
     'settings.php' => ['profile.php', 'change_password.php'],
@@ -186,7 +189,7 @@ $sidebarRelatedPages = [
             $sidebarLinkPage = $link['pages'][0];
             $isCurrentPage = $sidebarPage === $sidebarLinkPage;
             $isActive = $isCurrentPage || in_array($sidebarPage, $sidebarRelatedPages[$sidebarLinkPage] ?? [], true);
-            $showAnnouncementIndicator = $sidebarUserId > 0 && $link['icon'] === 'announcement';
+            $showAnnouncementIndicator = $trackUnreadAnnouncements && $link['icon'] === 'announcement';
             ?>
             <a href="<?= BASE_URL . $link['url'] ?>" class="sidebar-nav-link <?= $isActive ? 'active' : '' ?>"
                aria-label="<?= e($link['label']) ?>" title="<?= e($link['label']) ?>"

@@ -17,7 +17,7 @@ if (!$studentId) {
 $showForm = ($_GET['new'] ?? '') === '1' || $_SERVER['REQUEST_METHOD'] === 'POST';
 $requestText = '';
 $error = '';
-$path = '/student/profile_corrections.php';
+$profileCorrectionPath = '/student/profile_corrections.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $submitted = $_POST['request_text'] ?? '';
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $insert->execute(['student' => $studentId, 'request' => $requestText]);
                 $pdo->commit();
-                portal_dialog_redirect($path . '?submitted=1');
+                portal_dialog_redirect($profileCorrectionPath . '?submitted=1');
             }
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
@@ -75,7 +75,7 @@ $usePortalDialog = !$showForm;
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="portal-back-row">
-    <a class="portal-back-link" href="<?= BASE_URL . ($showForm ? $path : '/student/profile.php') ?>">
+    <a class="portal-back-link" href="<?= BASE_URL . ($showForm ? $profileCorrectionPath : '/student/profile.php') ?>">
         <?= $showForm ? 'Back to Correction Requests' : 'Back to My Profile' ?>
     </a>
 </div>
@@ -92,7 +92,7 @@ require __DIR__ . '/../includes/header.php';
                 <textarea id="request-text" name="request_text" rows="5" maxlength="1000" required><?= e($requestText) ?></textarea>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit">Send Request</button>
-                    <a class="button button-outline" href="<?= BASE_URL . $path ?>" data-portal-dialog-page-only>Cancel</a>
+                    <a class="button button-outline" href="<?= BASE_URL . $profileCorrectionPath ?>" data-portal-dialog-page-only>Cancel</a>
                 </div>
             </form>
         <?php elseif (!$error): ?>
@@ -105,7 +105,7 @@ require __DIR__ . '/../includes/header.php';
         <div data-live-region="Profile correction status">
             <?php if (!$hasPending): ?>
                 <div class="form-actions">
-                    <a class="button button-primary portal-add-action" href="<?= BASE_URL . $path ?>?new=1"
+                    <a class="button button-primary portal-add-action" href="<?= BASE_URL . $profileCorrectionPath ?>?new=1"
                        data-portal-dialog="Request Profile Correction">Request a Correction</a>
                 </div>
             <?php endif; ?>
