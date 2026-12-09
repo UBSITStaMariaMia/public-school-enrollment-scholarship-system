@@ -1,0 +1,366 @@
+/* Public entry pages share the school palette and retain their existing controls. */
+@media screen {
+    body:is(.public-auth-page, :not(.has-role-sidebar):has(.public-announcements-page)) {
+        --public-maroon: #671e36;
+        --public-maroon-deep: #4c1428;
+        --public-ground: #f8f5f2;
+        --public-paper: #fff;
+        --public-ink: #241e23;
+        --public-secondary: #63555d;
+        --public-line: #e3d9db;
+        --public-outline: #998b92;
+        --public-wash: #f4e9ed;
+        --public-display: Georgia, "Times New Roman", serif;
+        background: var(--public-ground);
+        color: var(--public-ink);
+    }
+
+    body:is(.public-auth-page, :not(.has-role-sidebar):has(.public-announcements-page)) ::selection {
+        background: var(--public-wash);
+        color: var(--public-maroon-deep);
+    }
+
+    body:is(.public-auth-page, :not(.has-role-sidebar):has(.public-announcements-page))
+        :is(a, button, input):focus-visible {
+        outline: 2px solid var(--public-maroon);
+        outline-offset: 3px;
+    }
+
+    body.public-auth-page > .site-header {
+        min-height: 76px;
+        padding-block: 12px;
+        padding-inline: max(16px, calc((100% - 1152px) / 2));
+        border-block-end-color: var(--public-line);
+    }
+
+    .public-auth-page .site-header .brand {
+        max-width: 100%;
+        min-width: 0;
+        font-size: clamp(.9375rem, 1.35vw, 1.125rem);
+        font-weight: 650;
+        line-height: 1.28;
+        white-space: normal;
+    }
+
+    .public-auth-page .site-header .brand img {
+        width: 48px;
+        height: 48px;
+    }
+
+    body.public-auth-page:has(.login-landing) > .page-container {
+        width: min(1152px, calc(100% - 48px));
+        min-height: 0;
+        display: grid;
+        align-content: center;
+        flex: 1 0 auto;
+        padding-block: clamp(24px, 5vw, 56px);
+    }
+
+    .public-auth-page .login-landing {
+        --public-panel-inset: clamp(20px, 3.4vw, 40px);
+        width: 100%;
+        grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+        align-items: stretch;
+        gap: 24px;
+        margin: 0;
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .public-auth-page .login-landing :is(.login-panel, .landing-announcements) {
+        min-height: 0;
+        padding: var(--public-panel-inset);
+        border: 1px solid var(--public-line);
+        border-radius: 14px;
+        background: var(--public-paper);
+    }
+
+    .public-auth-page .login-landing .login-panel {
+        border-block-start: 3px solid var(--public-maroon);
+        color: var(--public-ink);
+    }
+
+    .public-auth-page .login-landing .login-panel-heading h1,
+    .public-auth-page .page-container > .portal-back-row + .form-card-wide > h1,
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-title {
+        margin: 0 0 8px;
+        color: var(--public-maroon-deep);
+        font-family: var(--public-display);
+        font-size: clamp(2.25rem, 4.3vw, 3.625rem);
+        font-weight: 400;
+        line-height: 1.04;
+        letter-spacing: -.025em;
+        text-wrap: balance;
+    }
+
+    .public-auth-page .login-landing .login-panel-heading p {
+        margin: 0 0 24px;
+        color: var(--public-secondary);
+        font-size: max(14px, 1rem);
+        line-height: 1.45;
+    }
+
+    .public-auth-page .login-landing .login-panel .form-grid {
+        gap: 16px;
+    }
+
+    .public-auth-page .login-landing .login-panel label {
+        color: var(--public-ink);
+        font-size: max(14px, .9375rem);
+        font-weight: 600;
+    }
+
+    .public-auth-page .login-landing .login-panel input {
+        min-height: 48px;
+        margin-top: 6px;
+        padding: 10px 12px;
+        border-color: var(--public-outline);
+        border-radius: 8px;
+        background: var(--public-paper);
+        color: var(--public-ink);
+        caret-color: var(--public-maroon);
+        font-size: max(16px, 1rem);
+        font-weight: 400;
+    }
+
+    .public-auth-page .login-landing .login-panel input:focus {
+        border-color: var(--public-maroon);
+        box-shadow: none;
+        outline: 2px solid var(--public-maroon);
+        outline-offset: 2px;
+    }
+
+    .public-auth-page .login-landing .login-panel .button-primary {
+        min-height: 48px;
+        margin-top: 4px;
+        border-color: var(--public-maroon);
+        border-radius: 8px;
+        background: var(--public-maroon);
+        font-size: 1rem;
+        font-weight: 600;
+        transition: background-color 150ms ease-out, border-color 150ms ease-out;
+    }
+
+    .public-auth-page .login-landing .login-panel .button-primary:hover {
+        border-color: var(--public-maroon-deep);
+        background: var(--public-maroon-deep);
+    }
+
+    .public-auth-page .login-landing .login-register-link {
+        margin: 16px 0 0;
+        color: var(--public-secondary);
+        text-align: start;
+        font-size: max(13px, .9375rem);
+    }
+
+    .public-auth-page .login-landing .login-register-link a {
+        color: var(--public-maroon);
+        font-weight: 600;
+        text-underline-offset: .18em;
+    }
+
+    /* The existing campus photograph is the public entry's visual anchor. */
+    .public-auth-page .login-landing .landing-announcements::before {
+        content: "";
+        display: block;
+        flex: none;
+        height: clamp(144px, 19vw, 244px);
+        margin: calc(-1 * var(--public-panel-inset)) calc(-1 * var(--public-panel-inset)) 20px;
+        border-radius: 13px 13px 0 0;
+        background: var(--public-wash) url("../images/bcnhs_main.png") center 66% / cover no-repeat;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-heading {
+        margin: 0 0 12px;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-heading h2 {
+        margin: 0;
+        color: var(--public-ink);
+        font-size: clamp(1.25rem, 2vw, 1.625rem);
+        font-weight: 600;
+        line-height: 1.25;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-list {
+        gap: 0;
+        max-height: 18rem;
+        scrollbar-color: var(--public-outline) var(--public-ground);
+    }
+
+    .public-auth-page .login-landing
+        :is(.landing-announcement-card, .landing-announcements-empty) {
+        min-height: 0;
+        margin: 0;
+        padding: 12px 0;
+        border: 0;
+        border-block-start: 1px solid var(--public-line);
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-empty {
+        align-items: flex-start;
+        text-align: start;
+    }
+
+    .public-auth-page .login-landing .announcement-icon {
+        width: 24px;
+        height: 24px;
+        flex-basis: 24px;
+        margin-block-end: 8px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .public-auth-page .login-landing
+        :is(.landing-announcement-card h3, .landing-announcements-empty h3) {
+        color: var(--public-ink);
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .public-auth-page .login-landing
+        :is(.landing-announcement-card p, .landing-announcements-empty p, .landing-announcement-meta) {
+        max-width: 68ch;
+        color: var(--public-secondary);
+        overflow-wrap: anywhere;
+    }
+
+    .public-auth-page .login-landing .landing-announcement-meta span {
+        color: var(--public-maroon);
+        font-weight: 600;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-button {
+        align-self: flex-start;
+        min-height: 44px;
+        margin: 8px 0 0;
+        padding: 8px 12px;
+        border: 1px solid var(--public-outline);
+        border-radius: 8px;
+        background: var(--public-paper);
+        color: var(--public-maroon);
+        font-size: .9375rem;
+        font-weight: 600;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-button:hover {
+        border-color: var(--public-maroon);
+        background: var(--public-wash);
+    }
+
+    .public-auth-page .page-container:has(> .portal-back-row + .form-card-wide) {
+        width: min(760px, calc(100% - 48px));
+        min-height: 0;
+        padding-block: clamp(24px, 5vw, 56px);
+    }
+
+    .public-auth-page .page-container > .portal-back-row + .form-card-wide,
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-card {
+        padding: clamp(20px, 4vw, 40px);
+        border: 1px solid var(--public-line);
+        border-block-start: 3px solid var(--public-maroon);
+        border-radius: 14px;
+        background: var(--public-paper);
+    }
+
+    .public-auth-page .page-container > .portal-back-row + .form-card-wide ol {
+        margin: 20px 0 0;
+        padding-inline-start: 1.5rem;
+        max-width: 68ch;
+    }
+
+    .public-auth-page .page-container > .portal-back-row + .form-card-wide li {
+        padding: 12px 0 12px 4px;
+        border-block-start: 1px solid var(--public-line);
+        line-height: 1.55;
+    }
+
+    .public-auth-page .page-container > .portal-back-row + .form-card-wide li::marker {
+        color: var(--public-maroon);
+        font-weight: 600;
+    }
+
+    body.portal-layout:not(.has-role-sidebar):has(.public-announcements-page) > .page-container {
+        padding-block: clamp(24px, 5vw, 56px);
+    }
+
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-page {
+        width: min(100% - 48px, 920px);
+        margin-block: 0;
+    }
+
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-title {
+        margin-bottom: 20px;
+    }
+
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-list {
+        gap: 0;
+    }
+
+    body.portal-layout:not(.has-role-sidebar)
+        :is(.public-announcement-item, .public-announcements-empty) {
+        padding: 16px 0;
+        border: 0;
+        border-block-start: 1px solid var(--public-line);
+        border-radius: 0;
+        background: transparent;
+        text-align: start;
+    }
+
+    body.portal-layout:not(.has-role-sidebar)
+        :is(.public-announcement-content, .public-announcement-meta, .public-announcements-empty) {
+        max-width: 68ch;
+        color: var(--public-secondary);
+    }
+
+    body.portal-layout:not(.has-role-sidebar)
+        :is(.public-announcement-item h2, .public-announcements-empty h2) {
+        color: var(--public-ink);
+        font-weight: 600;
+    }
+
+    body.portal-layout:not(.has-role-sidebar) .public-announcement-category {
+        color: var(--public-maroon);
+        font-weight: 600;
+    }
+}
+
+@media screen and (max-width: 760px) {
+    body.public-auth-page > .site-header {
+        min-height: 64px;
+        padding-block: 8px;
+    }
+
+    body.public-auth-page:has(.login-landing) > .page-container,
+    .public-auth-page .page-container:has(> .portal-back-row + .form-card-wide),
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-page {
+        width: min(560px, calc(100% - 32px));
+    }
+
+    .public-auth-page .login-landing {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .public-auth-page .login-landing .landing-announcements::before {
+        aspect-ratio: 2.7;
+        height: auto;
+    }
+
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-title {
+        font-size: clamp(1.875rem, 8vw, 2.25rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .public-auth-page .login-landing
+        :is(.login-panel .button-primary, .landing-announcements-button) {
+        transition: none;
+    }
+}
