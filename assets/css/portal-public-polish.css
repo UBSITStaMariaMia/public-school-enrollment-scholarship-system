@@ -11,7 +11,7 @@
         --public-outline: #998b92;
         --public-wash: #f4e9ed;
         --public-display: Georgia, "Times New Roman", serif;
-        background: var(--public-ground);
+        background-color: var(--public-ground);
         color: var(--public-ink);
     }
 
@@ -161,19 +161,12 @@
         text-underline-offset: .18em;
     }
 
-    /* The existing campus photograph is the public entry's visual anchor. */
-    .public-auth-page .login-landing .landing-announcements::before {
-        content: "";
-        display: block;
-        flex: none;
-        height: clamp(144px, 19vw, 244px);
-        margin: calc(-1 * var(--public-panel-inset)) calc(-1 * var(--public-panel-inset)) 20px;
-        border-radius: 13px 13px 0 0;
-        background: var(--public-wash) url("../images/bcnhs_main.png") center 66% / cover no-repeat;
-    }
-
     .public-auth-page .login-landing .landing-announcements-heading {
         margin: 0 0 12px;
+    }
+
+    .public-auth-page .login-landing .landing-announcements:has(.landing-announcements-empty) {
+        padding-block: clamp(20px, 3vw, 32px);
     }
 
     .public-auth-page .login-landing .landing-announcements-heading h2 {
@@ -202,15 +195,28 @@
     }
 
     .public-auth-page .login-landing .landing-announcements-empty {
-        align-items: flex-start;
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr);
+        align-items: center;
+        gap: 8px 12px;
+        padding: 16px;
+        border-block: 1px solid var(--public-line);
+        background: var(--public-wash);
         text-align: start;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-empty h3 {
+        margin: 0;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-empty p {
+        grid-column: 2;
     }
 
     .public-auth-page .login-landing .announcement-icon {
         width: 24px;
         height: 24px;
-        flex-basis: 24px;
-        margin-block-end: 8px;
+        margin: 0;
         padding: 0;
         border: 0;
         border-radius: 0;
@@ -232,6 +238,8 @@
 
     .public-auth-page .login-landing .landing-announcements-empty p {
         max-width: 68ch;
+        font-size: max(14px, .9375rem);
+        line-height: 1.5;
     }
 
     .public-auth-page .login-landing .landing-announcement-meta span {
@@ -352,11 +360,6 @@
     .public-auth-page .login-landing {
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
-    }
-
-    .public-auth-page .login-landing .landing-announcements::before {
-        aspect-ratio: 2.7;
-        height: auto;
     }
 
     body.portal-layout:not(.has-role-sidebar) .public-announcements-title {

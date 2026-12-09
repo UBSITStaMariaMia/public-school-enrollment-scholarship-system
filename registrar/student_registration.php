@@ -5,6 +5,35 @@ require_once __DIR__ . '/../includes/registered_enrollment_grade.php';
 
 require_role('School Registrar');
 
+$registrationPath = '/registrar/student_registration.php';
+$registrationPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$registrationAction = $_POST['registration_action'] ?? '';
+header('Cache-Control: no-store');
+
+if ($registrationPost && $registrationAction === 'download_student_sign_in') {
+    $token = $_POST['csrf_token'] ?? null;
+    if (!is_string($token) || !verify_csrf_token($token)) {
+        http_response_code(403);
+        exit('Invalid download request.');
+    }
+
+    $receipt = $_SESSION['student_sign_in_receipt'] ?? null;
+    if (!$receipt || ($_POST['student_number'] ?? '') !== $receipt['student_number']) {
+        http_response_code(404);
+        exit('The sign-in details for this registration are no longer available in this session.');
+    }
+
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Content-Disposition: attachment; filename="student-portal-sign-in.txt"');
+    header('X-Content-Type-Options: nosniff');
+    echo APP_NAME . "\n\n";
+    echo 'Student number: ' . $receipt['student_number'] . "\n";
+    echo 'Username: ' . $receipt['username'] . "\n";
+    echo 'Temporary password: ' . $receipt['password'] . "\n\n";
+    echo "Change your password when you first sign in. Keep this file private.\n";
+    exit;
+}
+
 $errors = [];
 $success = false;
 $generatedUsername = '';
@@ -90,8 +119,6 @@ $values = [
 ];
 
 $studentNumber = '';
-$temporaryPassword = '';
-$registrationPath = '/registrar/student_registration.php';
 $registrationYear = active_enrollment_school_year($pdo);
 $registrationGrades = junior_high_enrollment_grades($pdo);
 $draft = $_SESSION['student_registration_draft'] ?? [];
@@ -99,9 +126,6 @@ $gradeId = (int) ($draft['grade_id'] ?? 0);
 $validDraft = $registrationYear && ($draft['year_id'] ?? null) === (int) $registrationYear['school_year_id']
     && isset($registrationGrades[$gradeId]);
 $registrationStep = ($_GET['step'] ?? '') === 'details' && $validDraft ? 2 : 1;
-$registrationPost = $_SERVER['REQUEST_METHOD'] === 'POST';
-$registrationAction = $_POST['registration_action'] ?? '';
-header('Cache-Control: no-store');
 
 if ($registrationPost && $registrationAction === 'choose_grade') {
     $token = $_POST['csrf_token'] ?? null;
@@ -604,7 +628,8 @@ if ($registrationPost && $registrationStep === 2 && $registrationAction === 'cre
             }
 
             $studentNumber = issue_portal_account_number($pdo);
-            $temporaryPassword = bin2hex(random_bytes(10));
+            $temporaryPassword = (string) random_int(10_000_000, 99_999_999)
+                . (string) random_int(10_000_000, 99_999_999);
             $passwordHash = password_hash($temporaryPassword, PASSWORD_DEFAULT);
 
             // Insert user account.
@@ -774,7 +799,11 @@ if ($registrationPost && $registrationStep === 2 && $registrationAction === 'cre
             $pdo->commit();
             unset($_SESSION['student_registration_draft']);
 
-            header('Cache-Control: no-store');
+            $_SESSION['student_sign_in_receipt'] = [
+                'student_number' => $studentNumber,
+                'username' => $generatedUsername,
+                'password' => $temporaryPassword,
+            ];
             $success = true;
             $registeredStudentName = implode(' ', array_filter([
                 $values['first_name'], $values['middle_name'], $values['last_name']
@@ -823,16 +852,19 @@ require_once __DIR__ . '/../includes/header.php';
             <dd><?= e($registeredStudentName) ?></dd>
             <dt>Grade Level to Enroll</dt>
             <dd>Grade <?= e($registrationGrades[$gradeId]['grade_level']) ?> · <?= e($registrationYear['school_year']) ?></dd>
-            <dt>Username</dt>
-            <dd><strong><?= e($generatedUsername) ?></strong></dd>
             <dt>Student Number</dt>
-            <dd><?= e($studentNumber) ?></dd>
-            <dt>Temporary Password</dt>
-            <dd><code><?= e($temporaryPassword) ?></code></dd>
+            <dd><strong><?= e($studentNumber) ?></strong></dd>
         </dl>
-        <p>Give these login details privately to the student. They must change their password at first login.</p>
+        <p>Download the sign-in details and give them privately to the student. They must change their password at first login.</p>
         <p>After signing in, the student can submit New Enrollment using the grade level recorded here.</p>
-        <a class="button button-primary" href="<?= BASE_URL ?>/registrar/student_registration.php">Register another student</a>
+        <form method="post" action="<?= BASE_URL . $registrationPath ?>" class="form-actions">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <input type="hidden" name="student_number" value="<?= e($studentNumber) ?>">
+            <button class="button button-primary" type="submit" name="registration_action" value="download_student_sign_in">
+                Download sign-in details
+            </button>
+            <a class="button button-outline" href="<?= BASE_URL . $registrationPath ?>">Register another student</a>
+        </form>
 
     <?php endif; ?>
 
