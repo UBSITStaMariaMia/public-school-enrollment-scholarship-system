@@ -73,12 +73,12 @@
         min-height: 0;
         padding: var(--public-panel-inset);
         border: 1px solid var(--public-line);
+        border-block-start: 3px solid var(--public-maroon);
         border-radius: 14px;
         background: var(--public-paper);
     }
 
     .public-auth-page .login-landing .login-panel {
-        border-block-start: 3px solid var(--public-maroon);
         color: var(--public-ink);
     }
 

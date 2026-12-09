@@ -1,6 +1,13 @@
 <?php if ($updateFeedback): ?>
-    <p class="<?= $updateFeedback['error'] ? 'error-message' : 'success-message' ?>"
-       role="<?= $updateFeedback['error'] ? 'alert' : 'status' ?>"><?= e($updateFeedback['message']) ?></p>
+    <div class="alert <?= $updateFeedback['error'] ? 'alert-error' : 'alert-success' ?>"
+         role="<?= $updateFeedback['error'] ? 'alert' : 'status' ?>">
+        <strong><?= e($updateFeedback['message']) ?></strong>
+        <?php if (!empty($updateFeedback['scholarship_dismissed'])): ?>
+            <span>Your scholarship status is still available in
+                <a href="<?= BASE_URL ?>/student/my_applications.php#scholarship-applications">My Applications</a>.
+            </span>
+        <?php endif; ?>
+    </div>
 <?php endif; ?>
 <div data-live-region="Application updates">
     <?php if ($applicationUpdates): ?>

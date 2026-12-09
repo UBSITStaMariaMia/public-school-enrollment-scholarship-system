@@ -119,6 +119,7 @@ if ($student) {
         $attendanceId = filter_var($_POST['attendance_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $update = is_string($slot) ? ($applicationUpdates[$slot] ?? null) : null;
         $message = null;
+        $scholarshipDismissed = false;
 
         if (!is_string($token) || !verify_csrf_token($token)) {
             $error = 'Your session expired. Try again from the dashboard.';
@@ -129,7 +130,10 @@ if ($student) {
                     $markRead = $pdo->prepare('INSERT INTO student_dashboard_update_reads (student_id, update_slot, seen_version)
                         VALUES (:student, :slot, :version) ON DUPLICATE KEY UPDATE seen_version = VALUES(seen_version)');
                     $markRead->execute(['student' => $studentId, 'slot' => $slot, 'version' => $version]);
-                    $message = $update['action_required'] ? 'Update marked as read.' : 'Update dismissed.';
+                    $scholarshipDismissed = !$update['action_required'] && str_starts_with($slot, 'scholarship-');
+                    $message = $update['action_required']
+                        ? 'Update marked as read.'
+                        : ($scholarshipDismissed ? 'Scholarship notification dismissed.' : 'Update dismissed.');
                 } elseif ($attendanceId && is_string($version) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{6})?$/D', $version)) {
                     $dismiss = $pdo->prepare('UPDATE attendance_records SET student_seen_at = UTC_TIMESTAMP(6)
                         WHERE student_id = :student AND attendance_id = :attendance
@@ -145,7 +149,11 @@ if ($student) {
             }
         }
 
-        $_SESSION['student_dashboard_update_feedback'] = ['message' => $message ?? $error, 'error' => $message === null];
+        $_SESSION['student_dashboard_update_feedback'] = [
+            'message' => $message ?? $error,
+            'error' => $message === null,
+            'scholarship_dismissed' => $scholarshipDismissed,
+        ];
         redirect('/student/dashboard.php');
     }
 

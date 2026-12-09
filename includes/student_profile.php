@@ -109,12 +109,118 @@ $values = [
     'guardian_contact_number' => phone_digits_for_display($guardian['contact_number'] ?? '')
 ];
 
+$personalFields = [
+    'lrn' => ['Learner Reference Number (LRN)', 12],
+    'first_name' => ['First Name', 100],
+    'middle_name' => ['Middle Name', 100],
+    'last_name' => ['Last Name', 100],
+    'birth_date' => ['Date of Birth', 10],
+    'birthplace' => ['Place of Birth', 150],
+    'sex' => ['Sex', 17],
+    'civil_status' => ['Civil Status', 40],
+    'nationality' => ['Nationality', 80],
+    'religion' => ['Religion', 100],
+];
+$registrationOptions = require __DIR__ . '/student_registration_options.php';
+$profileOptions = $registrationOptions;
+if (!empty($student['civil_status']) && !in_array($student['civil_status'], $profileOptions['civil_status'], true)) {
+    $profileOptions['civil_status'][] = $student['civil_status'];
+}
+$customChoices = ['nationality', 'religion'];
+$personalValues = [];
+foreach ($personalFields as $field => $definition) {
+    $personalValues[$field] = $student[$field] ?? '';
+}
+
+$familyFields = [
+    'mother_name' => [$parents['mother_name'] ?? '', 150],
+    'mother_occupation' => [$parents['mother_occupation'] ?? '', 150],
+    'mother_address' => [$parents['mother_address'] ?? '', 500],
+    'father_name' => [$parents['father_name'] ?? '', 150],
+    'father_occupation' => [$parents['father_occupation'] ?? '', 150],
+    'father_address' => [$parents['father_address'] ?? '', 500],
+    'guardian_name' => [$guardian['full_name'] ?? '', 150],
+    'guardian_relationship' => [$guardian['relationship'] ?? '', 60],
+    'guardian_occupation' => [$guardian['occupation'] ?? '', 150],
+    'guardian_address' => [$guardian['address'] ?? '', 500],
+];
+$familyValues = array_map(static fn (array $field): string => $field[0], $familyFields);
 $isEditing = $canEdit && ($_GET['edit'] ?? '') === '1';
 
 /* Handle profile update */
 if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $isEditing = true;
+
+    foreach ($personalFields as $field => [$label, $limit]) {
+        $submitted = $_POST[$field] ?? $personalValues[$field];
+        if (!is_string($submitted)) {
+            $errors[] = "Enter a valid value for $label.";
+            continue;
+        }
+        $personalValues[$field] = trim($submitted);
+        if (mb_strlen($personalValues[$field]) > $limit) {
+            $errors[] = "$label must contain at most $limit characters.";
+        }
+    }
+
+    foreach ($profileOptions as $field => $options) {
+        $choice = $_POST[$field . '_choice'] ?? null;
+        if ($choice === null) {
+            continue;
+        }
+        if (!is_string($choice) || ($choice !== '' && !in_array($choice, $options, true))) {
+            $errors[] = 'Select a valid ' . strtolower($personalFields[$field][0]) . ' option.';
+            continue;
+        }
+        if ($choice === 'Other' && in_array($field, $customChoices, true)) {
+            $custom = $_POST[$field . '_other'] ?? '';
+            $personalValues[$field] = is_string($custom) ? trim($custom) : '';
+            if ($personalValues[$field] === '' || mb_strlen($personalValues[$field]) > $personalFields[$field][1]) {
+                $errors[] = 'Enter a valid custom ' . $field . '.';
+            }
+        } else {
+            $personalValues[$field] = $choice;
+        }
+    }
+
+    foreach ($familyFields as $field => [$savedValue, $limit]) {
+        $submitted = $_POST[$field] ?? $savedValue;
+        if (!is_string($submitted) || mb_strlen(trim($submitted)) > $limit) {
+            $errors[] = ucfirst(str_replace('_', ' ', $field)) . " must contain at most $limit characters.";
+            continue;
+        }
+        $familyValues[$field] = trim($submitted);
+    }
+
+    if ($personalValues['first_name'] === '' || $personalValues['last_name'] === '') {
+        $errors[] = 'First name and last name are required.';
+    }
+
+    $lrn = $personalValues['lrn'];
+    if (($lrn !== '' || !empty($student['lrn'])) && !preg_match('/^[0-9]{12}$/D', $lrn)) {
+        $errors[] = 'LRN must contain exactly 12 digits.';
+    } elseif ($lrn !== '' && $lrn !== $student['lrn']) {
+        $lrnCheck = $pdo->prepare('SELECT student_id FROM students WHERE lrn = :lrn AND student_id <> :student_id LIMIT 1');
+        $lrnCheck->execute(['lrn' => $lrn, 'student_id' => $studentId]);
+        if ($lrnCheck->fetchColumn()) {
+            $errors[] = 'That LRN is already registered to another student.';
+        }
+    }
+
+    $birthDate = $personalValues['birth_date'];
+    if ($birthDate !== '') {
+        $date = preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $birthDate)
+            ? DateTime::createFromFormat('!Y-m-d', $birthDate)
+            : false;
+        if (!$date || $date->format('Y-m-d') !== $birthDate || $date > new DateTime('today')) {
+            $errors[] = 'Enter a valid date of birth that is today or earlier.';
+        }
+    }
+
+    if ($personalValues['sex'] !== '' && !in_array($personalValues['sex'], $profileOptions['sex'], true)) {
+        $errors[] = 'Select a valid sex option.';
+    }
 
     $emailFields = [
         'email' => 'Student',
@@ -192,6 +298,12 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($familyValues['guardian_name'] === '' && ($guardian || $familyValues['guardian_relationship'] !== ''
+        || $familyValues['guardian_occupation'] !== '' || $familyValues['guardian_address'] !== ''
+        || $values['guardian_email'] !== '' || $values['guardian_contact_number'] !== '')) {
+        $errors[] = 'Enter the guardian’s full name when saving guardian information.';
+    }
+
     /* Check duplicate student login email */
     if (!$errors) {
 
@@ -212,7 +324,7 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    /* Save contact information */
+    /* Save the student profile. */
     if (!$errors) {
 
         try {
@@ -231,16 +343,25 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'user_id' => $userId
             ]);
 
-            /* Update student phone number */
             $updateStudent = $pdo->prepare(
                 'UPDATE students
-                 SET contact_number = :contact_number,
+                 SET lrn = :lrn,
+                     first_name = :first_name,
+                     middle_name = :middle_name,
+                     last_name = :last_name,
+                     birth_date = :birth_date,
+                     birthplace = :birthplace,
+                     sex = :sex,
+                     civil_status = :civil_status,
+                     nationality = :nationality,
+                     religion = :religion,
+                     contact_number = :contact_number,
                      current_address = :current_address,
                      permanent_address = :permanent_address
                  WHERE student_id = :student_id'
             );
 
-            $updateStudent->execute([
+            $updateStudent->execute(array_map(static fn (string $value): ?string => $value === '' ? null : $value, $personalValues) + [
                 'contact_number' => $values['contact_number'] !== ''
                     ? '+63' . $values['contact_number']
                     : null,
@@ -257,73 +378,69 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 save_registered_enrollment_grade($pdo, $studentId, $gradeYearId, $profileEnrollmentGrade);
             }
 
-            /* Update mother's email and phone number */
-            if (!empty($parents)) {
-
-                $updateMother = $pdo->prepare(
-                    'UPDATE student_parent_information
-                     SET mother_email = :email,
-                         mother_contact_number = :contact_number
-                     WHERE student_id = :student_id'
+            $parentDetails = [
+                'mother_name' => ($familyValues['mother_name'] ?: null),
+                'mother_occupation' => ($familyValues['mother_occupation'] ?: null),
+                'mother_contact_number' => $values['mother_contact_number'] !== '' ? '+63' . $values['mother_contact_number'] : null,
+                'mother_email' => ($values['mother_email'] ?: null),
+                'mother_address' => ($familyValues['mother_address'] ?: null),
+                'father_name' => ($familyValues['father_name'] ?: null),
+                'father_occupation' => ($familyValues['father_occupation'] ?: null),
+                'father_contact_number' => $values['father_contact_number'] !== '' ? '+63' . $values['father_contact_number'] : null,
+                'father_email' => ($values['father_email'] ?: null),
+                'father_address' => ($familyValues['father_address'] ?: null),
+            ];
+            if ($parents || array_filter($parentDetails)) {
+                $saveParents = $pdo->prepare(
+                    'INSERT INTO student_parent_information
+                        (student_id, mother_name, mother_occupation, mother_contact_number, mother_email, mother_address,
+                         father_name, father_occupation, father_contact_number, father_email, father_address)
+                     VALUES (:student_id, :mother_name, :mother_occupation, :mother_contact_number, :mother_email, :mother_address,
+                             :father_name, :father_occupation, :father_contact_number, :father_email, :father_address)
+                     ON DUPLICATE KEY UPDATE
+                        mother_name = VALUES(mother_name), mother_occupation = VALUES(mother_occupation),
+                        mother_contact_number = VALUES(mother_contact_number), mother_email = VALUES(mother_email),
+                        mother_address = VALUES(mother_address), father_name = VALUES(father_name),
+                        father_occupation = VALUES(father_occupation), father_contact_number = VALUES(father_contact_number),
+                        father_email = VALUES(father_email), father_address = VALUES(father_address)'
                 );
-
-                $updateMother->execute([
-                    'email' => $values['mother_email'] !== ''
-                        ? $values['mother_email']
-                        : null,
-                    'contact_number' => $values['mother_contact_number'] !== ''
-                        ? '+63' . $values['mother_contact_number']
-                        : null,
-                    'student_id' => $studentId
-                ]);
-
-                /* Update father's email and phone number */
-                $updateFather = $pdo->prepare(
-                    'UPDATE student_parent_information
-                     SET father_email = :email,
-                         father_contact_number = :contact_number
-                     WHERE student_id = :student_id'
-                );
-
-                $updateFather->execute([
-                    'email' => $values['father_email'] !== ''
-                        ? $values['father_email']
-                        : null,
-                    'contact_number' => $values['father_contact_number'] !== ''
-                        ? '+63' . $values['father_contact_number']
-                        : null,
-                    'student_id' => $studentId
-                ]);
+                $saveParents->execute($parentDetails + ['student_id' => $studentId]);
             }
 
-            /* Update guardian email and phone number */
-            if (!empty($guardian) && !empty($guardian['guardian_id'])) {
-
-                $updateGuardian = $pdo->prepare(
-                    'UPDATE student_guardians
-                     SET email = :email,
-                         contact_number = :contact_number
-                     WHERE guardian_id = :guardian_id
-                       AND student_id = :student_id'
-                );
-
-                $updateGuardian->execute([
-                    'email' => $values['guardian_email'] !== ''
-                        ? $values['guardian_email']
-                        : null,
-                    'contact_number' => $values['guardian_contact_number'] !== ''
-                        ? '+63' . $values['guardian_contact_number']
-                        : null,
-                    'guardian_id' => $guardian['guardian_id'],
-                    'student_id' => $studentId
-                ]);
+            if ($familyValues['guardian_name'] !== '') {
+                $guardianDetails = [
+                    'student_id' => $studentId,
+                    'full_name' => $familyValues['guardian_name'],
+                    'relationship' => $familyValues['guardian_relationship'] ?: null,
+                    'occupation' => $familyValues['guardian_occupation'] ?: null,
+                    'address' => $familyValues['guardian_address'] ?: null,
+                    'email' => $values['guardian_email'] ?: null,
+                    'contact_number' => $values['guardian_contact_number'] !== '' ? '+63' . $values['guardian_contact_number'] : null,
+                ];
+                // The student row is already locked by the profile update.
+                $existingGuardian = $pdo->prepare('SELECT guardian_id FROM student_guardians WHERE student_id = :student_id AND is_primary = 1 ORDER BY guardian_id DESC LIMIT 1 FOR UPDATE');
+                $existingGuardian->execute(['student_id' => $studentId]);
+                $guardianId = $existingGuardian->fetchColumn();
+                if ($guardianId) {
+                    $saveGuardian = $pdo->prepare(
+                        'UPDATE student_guardians SET full_name = :full_name, relationship = :relationship, occupation = :occupation,
+                            address = :address, email = :email, contact_number = :contact_number
+                         WHERE guardian_id = :guardian_id AND student_id = :student_id'
+                    );
+                    $guardianDetails['guardian_id'] = $guardianId;
+                } else {
+                    $saveGuardian = $pdo->prepare(
+                        'INSERT INTO student_guardians
+                            (student_id, full_name, relationship, occupation, address, email, contact_number, is_primary)
+                         VALUES (:student_id, :full_name, :relationship, :occupation, :address, :email, :contact_number, 1)'
+                    );
+                }
+                $saveGuardian->execute($guardianDetails);
             }
 
             $pdo->commit();
 
-            $success = $profileEnrollmentGrade !== $savedEnrollmentGrade
-                ? 'Student profile updated successfully.'
-                : 'Student contact information updated successfully.';
+            $success = 'Student profile updated successfully.';
 
             /* Refresh student information */
             $studentQuery->execute(['profile_key' => $profileKey]);
@@ -370,20 +487,6 @@ if ($canEdit && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-/* Student personal information */
-$personalInformation = [
-    'Learner Reference Number (LRN)' => $student['lrn'] ?? '',
-    'First Name' => $student['first_name'] ?? '',
-    'Middle Name' => $student['middle_name'] ?? '',
-    'Last Name' => $student['last_name'] ?? '',
-    'Date of Birth' => $student['birth_date'] ?? '',
-    'Place of Birth' => $student['birthplace'] ?? '',
-    'Sex' => $student['sex'] ?? '',
-    'Civil Status' => $student['civil_status'] ?? '',
-    'Nationality' => $student['nationality'] ?? '',
-    'Religion' => $student['religion'] ?? ''
-];
-
 $pageTitle = $canEdit ? 'Student Profile' : 'My Profile';
 require_once __DIR__ . '/header.php';
 ?>
@@ -403,7 +506,7 @@ require_once __DIR__ . '/header.php';
 
         <p class="muted">
             <?= $canEdit
-                ? ($canRecordEnrollmentGrade ? 'Update contact information or confirm the student’s grade before they apply.' : 'You can update addresses and contact information on this profile.')
+                ? ($canRecordEnrollmentGrade ? 'Update the student’s profile or record their grade level before they apply.' : 'Update the student’s personal and contact information.')
                 : 'Send a request to the registrar to correct your profile.' ?>
         </p>
         <?php if (!$canEdit): ?>
@@ -455,15 +558,41 @@ require_once __DIR__ . '/header.php';
             <!-- 1. Student Personal Information -->
             <h2>1. Student Personal Information</h2>
 
-            <?php foreach ($personalInformation as $label => $value): ?>
+            <?php foreach ($personalFields as $field => [$label, $limit]): ?>
+                <?php $value = $isEditing ? $personalValues[$field] : ($student[$field] ?? ''); ?>
                 <label>
                     <?= e($label) ?>
 
-                    <input
-                        type="text"
-                        value="<?= e($value !== '' ? $value : 'Not provided') ?>"
-                        disabled
-                    >
+                    <?php if (!$isEditing): ?>
+                        <input type="text" value="<?= e($value !== '' ? $value : 'Not provided') ?>" disabled>
+                    <?php elseif (isset($profileOptions[$field])): ?>
+                        <?php
+                        $hasCustomChoice = in_array($field, $customChoices, true);
+                        $choice = $hasCustomChoice && $value !== '' && !in_array($value, $profileOptions[$field], true) ? 'Other' : $value;
+                        ?>
+                        <select name="<?= e($field) ?>_choice" <?= $hasCustomChoice ? 'data-profile-custom-choice' : '' ?>>
+                            <option value="">Select <?= e(strtolower($label)) ?></option>
+                            <?php foreach ($profileOptions[$field] as $option): ?>
+                                <?php if ($option === '') continue; ?>
+                                <option value="<?= e($option) ?>" <?= $choice === $option ? 'selected' : '' ?>><?= e($option === 'Other' ? 'Other (please specify)' : $option) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if ($hasCustomChoice): ?>
+                            <input type="text" name="<?= e($field) ?>_other" maxlength="<?= $limit ?>"
+                                aria-label="Specify <?= e(strtolower($label)) ?>"
+                                value="<?= e($choice === 'Other' && $value !== 'Other' ? $value : '') ?>"
+                                <?= $choice !== 'Other' ? 'hidden disabled' : 'required' ?>>
+                        <?php endif; ?>
+                    <?php elseif ($field === 'birth_date'): ?>
+                        <input type="date" name="birth_date" value="<?= e($value) ?>" max="<?= e(date('Y-m-d')) ?>">
+                    <?php else: ?>
+                        <input type="text" name="<?= e($field) ?>" value="<?= e($value) ?>" maxlength="<?= $limit ?>"
+                            <?= in_array($field, ['first_name', 'last_name'], true) || ($field === 'lrn' && !empty($student['lrn'])) ? 'required' : '' ?>
+                            <?php if ($field === 'lrn'): ?>
+                                inputmode="numeric" pattern="[0-9]{12}" title="Enter exactly 12 digits."
+                                oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 12);"
+                            <?php endif; ?>>
+                    <?php endif; ?>
                 </label>
             <?php endforeach; ?>
 
@@ -519,8 +648,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($parents['mother_name'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="mother_name" maxlength="150"
+                    value="<?= e($isEditing ? $familyValues['mother_name'] : (($parents['mother_name'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -552,8 +682,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($parents['mother_occupation'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="mother_occupation" maxlength="150"
+                    value="<?= e($isEditing ? $familyValues['mother_occupation'] : (($parents['mother_occupation'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -575,8 +706,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($parents['mother_address'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="mother_address" maxlength="500"
+                    value="<?= e($isEditing ? $familyValues['mother_address'] : (($parents['mother_address'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -588,8 +720,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($parents['father_name'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="father_name" maxlength="150"
+                    value="<?= e($isEditing ? $familyValues['father_name'] : (($parents['father_name'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -621,8 +754,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($parents['father_occupation'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="father_occupation" maxlength="150"
+                    value="<?= e($isEditing ? $familyValues['father_occupation'] : (($parents['father_occupation'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -644,8 +778,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($parents['father_address'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="father_address" maxlength="500"
+                    value="<?= e($isEditing ? $familyValues['father_address'] : (($parents['father_address'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -662,8 +797,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($guardian['full_name'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="guardian_name" maxlength="150"
+                    value="<?= e($isEditing ? $familyValues['guardian_name'] : (($guardian['full_name'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -695,8 +831,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($guardian['relationship'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="guardian_relationship" maxlength="60"
+                    value="<?= e($isEditing ? $familyValues['guardian_relationship'] : (($guardian['relationship'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -718,8 +855,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($guardian['occupation'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="guardian_occupation" maxlength="150"
+                    value="<?= e($isEditing ? $familyValues['guardian_occupation'] : (($guardian['occupation'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -728,8 +866,9 @@ require_once __DIR__ . '/header.php';
 
                 <input
                     type="text"
-                    value="<?= e(($guardian['address'] ?? '') ?: 'Not provided') ?>"
-                    disabled
+                    name="guardian_address" maxlength="500"
+                    value="<?= e($isEditing ? $familyValues['guardian_address'] : (($guardian['address'] ?? '') ?: 'Not provided')) ?>"
+                    <?= !$isEditing ? 'disabled' : '' ?>
                 >
             </label>
 
@@ -769,5 +908,19 @@ require_once __DIR__ . '/header.php';
 
     </section>
 </div>
+
+<?php if ($isEditing): ?>
+<script>
+document.querySelectorAll('[data-profile-custom-choice]').forEach(function (select) {
+    const custom = select.nextElementSibling;
+    select.addEventListener('change', function () {
+        const show = select.value === 'Other';
+        custom.hidden = !show;
+        custom.disabled = !show;
+        custom.required = show;
+    });
+});
+</script>
+<?php endif; ?>
 
 <?php require_once __DIR__ . '/footer.php'; ?>

@@ -4868,6 +4868,64 @@ body.sidebar-open {
 /* =====================================================
    Migrated from register.php (style block 1)
 ===================================================== */
+.registration-confirmation-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 16px;
+    margin-block: 24px;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.registration-confirmation-details dt {
+    color: var(--muted);
+    font-size: .875rem;
+}
+
+.registration-confirmation-details dd {
+    margin: 4px 0 0;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.registration-confirmation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-block-start: 20px;
+}
+
+.registration-print-heading {
+    display: none;
+}
+
+@media print {
+    body:has(.registration-confirmation) {
+        padding: 0 !important;
+        background: #fff !important;
+    }
+
+    body:has(.registration-confirmation) > :not(#main-content),
+    .registration-confirmation :is(.registration-confirmation-screen, .muted, .registration-confirmation-actions) {
+        display: none !important;
+    }
+
+    body:has(.registration-confirmation) #main-content,
+    .form-card.registration-confirmation {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .registration-print-heading {
+        display: block;
+    }
+}
+
 .form-card.registration-start {
     max-width: 40rem;
 }

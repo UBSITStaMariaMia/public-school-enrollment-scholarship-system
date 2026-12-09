@@ -4,35 +4,12 @@ require_once __DIR__ . '/../includes/portal_account_number.php';
 require_once __DIR__ . '/../includes/registered_enrollment_grade.php';
 
 require_role('School Registrar');
+$registrationOptions = require __DIR__ . '/../includes/student_registration_options.php';
 
 $registrationPath = '/registrar/student_registration.php';
 $registrationPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $registrationAction = $_POST['registration_action'] ?? '';
 header('Cache-Control: no-store');
-
-if ($registrationPost && $registrationAction === 'download_student_sign_in') {
-    $token = $_POST['csrf_token'] ?? null;
-    if (!is_string($token) || !verify_csrf_token($token)) {
-        http_response_code(403);
-        exit('Invalid download request.');
-    }
-
-    $receipt = $_SESSION['student_sign_in_receipt'] ?? null;
-    if (!$receipt || ($_POST['student_number'] ?? '') !== $receipt['student_number']) {
-        http_response_code(404);
-        exit('The sign-in details for this registration are no longer available in this session.');
-    }
-
-    header('Content-Type: text/plain; charset=utf-8');
-    header('Content-Disposition: attachment; filename="student-portal-sign-in.txt"');
-    header('X-Content-Type-Options: nosniff');
-    echo APP_NAME . "\n\n";
-    echo 'Student number: ' . $receipt['student_number'] . "\n";
-    echo 'Username: ' . $receipt['username'] . "\n";
-    echo 'Temporary password: ' . $receipt['password'] . "\n\n";
-    echo "Change your password when you first sign in. Keep this file private.\n";
-    exit;
-}
 
 $errors = [];
 $success = false;
@@ -333,41 +310,17 @@ if ($registrationPost && $registrationStep === 2 && $registrationAction === 'cre
     }
 
     // Validate sex.
-    $allowedSex = [ 'Male', 'Female', 'Prefer not to say'];
-
-    if (!in_array($values['sex'], $allowedSex, true)) {
+    if (!in_array($values['sex'], $registrationOptions['sex'], true)) {
         $errors[] = 'Select a valid sex option.';
     }
 
     // Validate civil status using the categories shown in DepEd learner forms.
-    $allowedCivilStatus = [
-        'Single',
-        'Married',
-        'Separated',
-        'Widowed',
-        'Solo Parent',
-        'Prefer not to say'
-    ];
-
-    if (!in_array($values['civil_status'], $allowedCivilStatus, true)) {
+    if (!in_array($values['civil_status'], $registrationOptions['civil_status'], true)) {
         $errors[] = 'Select a valid civil status.';
     }
 
     // Validate nationality dropdown and optional custom entry.
-    $allowedNationalities = [
-        'Filipino',
-        'American',
-        'Australian',
-        'British',
-        'Canadian',
-        'Chinese',
-        'Indian',
-        'Japanese',
-        'Korean',
-        'Other'
-    ];
-
-    if (!in_array($values['nationality_choice'], $allowedNationalities, true)) {
+    if (!in_array($values['nationality_choice'], $registrationOptions['nationality'], true)) {
         $errors[] = 'Select a valid nationality.';
     } elseif ($values['nationality_choice'] === 'Other') {
         if ($values['nationality_other'] === '' || strlen($values['nationality_other']) > 80) {
@@ -380,24 +333,7 @@ if ($registrationPost && $registrationStep === 2 && $registrationAction === 'cre
     }
 
     // Validate religion dropdown. This field remains optional.
-    $allowedReligions = [
-        '',
-        'Roman Catholic',
-        'Islam',
-        'Iglesia ni Cristo',
-        'Evangelical / Protestant',
-        'Aglipayan (Iglesia Filipina Independiente)',
-        'Seventh-day Adventist',
-        "Jehovah's Witnesses",
-        'Buddhist',
-        'Hindu',
-        'Other Christian denomination',
-        'Other',
-        'No religion',
-        'Prefer not to say'
-    ];
-
-    if (!in_array($values['religion_choice'], $allowedReligions, true)) {
+    if (!in_array($values['religion_choice'], $registrationOptions['religion'], true)) {
         $errors[] = 'Select a valid religion option.';
     } elseif ($values['religion_choice'] === 'Other') {
         if ($values['religion_other'] === '' || strlen($values['religion_other']) > 100) {
@@ -436,8 +372,8 @@ if ($registrationPost && $registrationStep === 2 && $registrationAction === 'cre
             $errors[] = 'Address fields must not exceed 150 characters.';
             break;
         }
-        if (str_ends_with($field, '_zip') && $value !== '' && !preg_match('/^[0-9]{4,10}$/', $value)) {
-            $errors[] = 'Enter a valid ZIP code using 4 to 10 digits.';
+        if (str_ends_with($field, '_zip') && $value !== '' && !preg_match('/^[0-9]{4}$/D', $value)) {
+            $errors[] = 'Enter a ZIP code with exactly 4 digits.';
         }
     }
 
@@ -628,9 +564,7 @@ if ($registrationPost && $registrationStep === 2 && $registrationAction === 'cre
             }
 
             $studentNumber = issue_portal_account_number($pdo);
-            $temporaryPassword = (string) random_int(10_000_000, 99_999_999)
-                . (string) random_int(10_000_000, 99_999_999);
-            $passwordHash = password_hash($temporaryPassword, PASSWORD_DEFAULT);
+            $passwordHash = password_hash($studentNumber, PASSWORD_DEFAULT);
 
             // Insert user account.
             $userStatement = $pdo->prepare(
@@ -799,11 +733,6 @@ if ($registrationPost && $registrationStep === 2 && $registrationAction === 'cre
             $pdo->commit();
             unset($_SESSION['student_registration_draft']);
 
-            $_SESSION['student_sign_in_receipt'] = [
-                'student_number' => $studentNumber,
-                'username' => $generatedUsername,
-                'password' => $temporaryPassword,
-            ];
             $success = true;
             $registeredStudentName = implode(' ', array_filter([
                 $values['first_name'], $values['middle_name'], $values['last_name']
@@ -836,7 +765,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 
 
-<section class="form-card form-card-wide<?= !$success && $registrationStep === 1 ? ' registration-start' : '' ?>">
+<section class="form-card form-card-wide<?= $success ? ' registration-confirmation' : ($registrationStep === 1 ? ' registration-start' : '') ?>">
 
     <?php if (!$success): ?>
 
@@ -846,25 +775,26 @@ require_once __DIR__ . '/../includes/header.php';
 
     <?php if ($success): ?>
 
-        <h1>Student Account Created</h1>
-        <dl>
-            <dt>Student Name</dt>
-            <dd><?= e($registeredStudentName) ?></dd>
-            <dt>Grade Level to Enroll</dt>
-            <dd>Grade <?= e($registrationGrades[$gradeId]['grade_level']) ?> · <?= e($registrationYear['school_year']) ?></dd>
-            <dt>Student Number</dt>
-            <dd><strong><?= e($studentNumber) ?></strong></dd>
+        <h1 class="registration-confirmation-screen">Student Account Created</h1>
+        <div class="registration-print-heading">
+            <p>Baguio City National High School · Registrar’s Office</p>
+            <h1>Student Portal Sign-In Details</h1>
+        </div>
+        <p class="muted">The student can sign in and submit their enrollment application.</p>
+        <dl class="registration-confirmation-details">
+            <div><dt>Student Name</dt><dd><?= e($registeredStudentName) ?></dd></div>
+            <div><dt>Grade Level to Enroll</dt><dd>Grade <?= e($registrationGrades[$gradeId]['grade_level']) ?> · <?= e($registrationYear['school_year']) ?></dd></div>
+            <div><dt>Student Number</dt><dd><?= e($studentNumber) ?></dd></div>
+            <div><dt>Username</dt><dd><?= e($generatedUsername) ?></dd></div>
+            <div><dt>Temporary Password</dt><dd>Same as the student number above</dd></div>
         </dl>
-        <p>Download the sign-in details and give them privately to the student. They must change their password at first login.</p>
-        <p>After signing in, the student can submit New Enrollment using the grade level recorded here.</p>
-        <form method="post" action="<?= BASE_URL . $registrationPath ?>" class="form-actions">
-            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-            <input type="hidden" name="student_number" value="<?= e($studentNumber) ?>">
-            <button class="button button-primary" type="submit" name="registration_action" value="download_student_sign_in">
-                Download sign-in details
+        <p>Give the sign-in slip privately to the student. They must change their password at first sign-in.</p>
+        <div class="registration-confirmation-actions">
+            <button class="button button-primary" type="button" onclick="window.print()">
+                Print sign-in details
             </button>
             <a class="button button-outline" href="<?= BASE_URL . $registrationPath ?>">Register another student</a>
-        </form>
+        </div>
 
     <?php endif; ?>
 
@@ -1014,9 +944,10 @@ require_once __DIR__ . '/../includes/header.php';
                 <span><span class="registration-required" aria-hidden="true">*</span> Sex</span>
                 <select name="sex" required>
                     <option value="">Select</option>
-                    <option value="Male" <?= $values['sex'] === 'Male' ? 'selected' : '' ?>>Male</option>
-                    <option value="Female" <?= $values['sex'] === 'Female' ? 'selected' : '' ?>>Female</option>
-                    <option value="Prefer not to say" <?= $values['sex'] === 'Prefer not to say' ? 'selected' : '' ?>>Prefer not to say</option>
+                    <?php foreach ($registrationOptions['sex'] as $option): ?>
+                        <?php if ($option === '') continue; ?>
+                        <option value="<?= e($option) ?>" <?= $values['sex'] === $option ? 'selected' : '' ?>><?= e($option === 'Other' ? 'Other (please specify)' : $option) ?></option>
+                    <?php endforeach; ?>
                 </select>
             </label>
 
@@ -1025,12 +956,10 @@ require_once __DIR__ . '/../includes/header.php';
                     <span><span class="registration-required" aria-hidden="true">*</span> Civil Status</span>
                     <select name="civil_status" required>
                         <option value="">Select civil status</option>
-                        <option value="Single" <?= $values['civil_status'] === 'Single' ? 'selected' : '' ?>>Single</option>
-                        <option value="Married" <?= $values['civil_status'] === 'Married' ? 'selected' : '' ?>>Married</option>
-                        <option value="Separated" <?= $values['civil_status'] === 'Separated' ? 'selected' : '' ?>>Separated</option>
-                        <option value="Widowed" <?= $values['civil_status'] === 'Widowed' ? 'selected' : '' ?>>Widowed</option>
-                        <option value="Solo Parent" <?= $values['civil_status'] === 'Solo Parent' ? 'selected' : '' ?>>Solo Parent</option>
-                        <option value="Prefer not to say" <?= $values['civil_status'] === 'Prefer not to say' ? 'selected' : '' ?>>Prefer not to say</option>
+                        <?php foreach ($registrationOptions['civil_status'] as $option): ?>
+                            <?php if ($option === '') continue; ?>
+                            <option value="<?= e($option) ?>" <?= $values['civil_status'] === $option ? 'selected' : '' ?>><?= e($option === 'Other' ? 'Other (please specify)' : $option) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </label>
 
@@ -1070,16 +999,10 @@ require_once __DIR__ . '/../includes/header.php';
                     <label for="nationalityChoice"><span><span class="registration-required" aria-hidden="true">*</span> Nationality</span></label>
                     <select name="nationality_choice" required id="nationalityChoice">
                         <option value="">Select nationality</option>
-                        <option value="Filipino" <?= $values['nationality_choice'] === 'Filipino' ? 'selected' : '' ?>>Filipino</option>
-                        <option value="American" <?= $values['nationality_choice'] === 'American' ? 'selected' : '' ?>>American</option>
-                        <option value="Australian" <?= $values['nationality_choice'] === 'Australian' ? 'selected' : '' ?>>Australian</option>
-                        <option value="British" <?= $values['nationality_choice'] === 'British' ? 'selected' : '' ?>>British</option>
-                        <option value="Canadian" <?= $values['nationality_choice'] === 'Canadian' ? 'selected' : '' ?>>Canadian</option>
-                        <option value="Chinese" <?= $values['nationality_choice'] === 'Chinese' ? 'selected' : '' ?>>Chinese</option>
-                        <option value="Indian" <?= $values['nationality_choice'] === 'Indian' ? 'selected' : '' ?>>Indian</option>
-                        <option value="Japanese" <?= $values['nationality_choice'] === 'Japanese' ? 'selected' : '' ?>>Japanese</option>
-                        <option value="Korean" <?= $values['nationality_choice'] === 'Korean' ? 'selected' : '' ?>>Korean</option>
-                        <option value="Other" <?= $values['nationality_choice'] === 'Other' ? 'selected' : '' ?>>Other (please specify)</option>
+                        <?php foreach ($registrationOptions['nationality'] as $option): ?>
+                            <?php if ($option === '') continue; ?>
+                            <option value="<?= e($option) ?>" <?= $values['nationality_choice'] === $option ? 'selected' : '' ?>><?= e($option === 'Other' ? 'Other (please specify)' : $option) ?></option>
+                        <?php endforeach; ?>
                     </select>
                     <label id="nationalityOtherWrap" for="nationalityOther" <?= $values['nationality_choice'] !== 'Other' ? 'hidden' : '' ?>>
                         <span><span class="registration-required" aria-hidden="true">*</span> Specify your nationality</span>
@@ -1099,19 +1022,10 @@ require_once __DIR__ . '/../includes/header.php';
                     <label for="religionChoice"><span class="inline-label"><span>Religion</span><span class="muted">(Optional)</span></span></label>
                     <select name="religion_choice" id="religionChoice">
                         <option value="">Select religion</option>
-                        <option value="Roman Catholic" <?= $values['religion_choice'] === 'Roman Catholic' ? 'selected' : '' ?>>Roman Catholic</option>
-                        <option value="Islam" <?= $values['religion_choice'] === 'Islam' ? 'selected' : '' ?>>Islam</option>
-                        <option value="Iglesia ni Cristo" <?= $values['religion_choice'] === 'Iglesia ni Cristo' ? 'selected' : '' ?>>Iglesia ni Cristo</option>
-                        <option value="Evangelical / Protestant" <?= $values['religion_choice'] === 'Evangelical / Protestant' ? 'selected' : '' ?>>Evangelical / Protestant</option>
-                        <option value="Aglipayan (Iglesia Filipina Independiente)" <?= $values['religion_choice'] === 'Aglipayan (Iglesia Filipina Independiente)' ? 'selected' : '' ?>>Aglipayan (Iglesia Filipina Independiente)</option>
-                        <option value="Seventh-day Adventist" <?= $values['religion_choice'] === 'Seventh-day Adventist' ? 'selected' : '' ?>>Seventh-day Adventist</option>
-                        <option value="Jehovah's Witnesses" <?= $values['religion_choice'] === "Jehovah's Witnesses" ? 'selected' : '' ?>>Jehovah's Witnesses</option>
-                        <option value="Buddhist" <?= $values['religion_choice'] === 'Buddhist' ? 'selected' : '' ?>>Buddhist</option>
-                        <option value="Hindu" <?= $values['religion_choice'] === 'Hindu' ? 'selected' : '' ?>>Hindu</option>
-                        <option value="Other Christian denomination" <?= $values['religion_choice'] === 'Other Christian denomination' ? 'selected' : '' ?>>Other Christian denomination</option>
-                        <option value="Other" <?= $values['religion_choice'] === 'Other' ? 'selected' : '' ?>>Other (please specify)</option>
-                        <option value="No religion" <?= $values['religion_choice'] === 'No religion' ? 'selected' : '' ?>>No religion</option>
-                        <option value="Prefer not to say" <?= $values['religion_choice'] === 'Prefer not to say' ? 'selected' : '' ?>>Prefer not to say</option>
+                        <?php foreach ($registrationOptions['religion'] as $option): ?>
+                            <?php if ($option === '') continue; ?>
+                            <option value="<?= e($option) ?>" <?= $values['religion_choice'] === $option ? 'selected' : '' ?>><?= e($option === 'Other' ? 'Other (please specify)' : $option) ?></option>
+                        <?php endforeach; ?>
                     </select>
                     <label id="religionOtherWrap" for="religionOther" <?= $values['religion_choice'] !== 'Other' ? 'hidden' : '' ?>>
                         <span><span class="registration-required" aria-hidden="true">*</span> Specify your religion</span>

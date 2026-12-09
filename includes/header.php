@@ -40,11 +40,11 @@ function header_link_active(string $page, array $pages): string
 
     <title><?= e($pageTitle) ?> | Baguio City National High School Portal</title>
 
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=80">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=82">
     <script src="<?= BASE_URL ?>/assets/js/desktop_readability.js?v=4" defer></script>
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=12">
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/report_export_controls.css?v=1">
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/portal-public-polish.css?v=3" media="screen">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/portal-public-polish.css?v=5" media="screen">
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/portal-workspace-polish.css?v=1" media="screen">
 </head>
 

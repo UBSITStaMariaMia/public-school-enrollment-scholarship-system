@@ -51,6 +51,17 @@ $selectedCity = $availableCities[$selectedCityCode] ?? null;
     </label>
     <label>
         <span><?php if ($addressRequired): ?><span class="registration-required" aria-hidden="true">*</span> <?php endif; ?>ZIP Code</span>
-        <input type="text" name="<?= e($addressPrefix) ?>_zip" inputmode="numeric" maxlength="10" value="<?= e($values[$addressPrefix . '_zip']) ?>" <?= $addressRequired ? 'required' : '' ?> <?= $copyCurrentAddress ? 'disabled' : '' ?>>
+        <input
+            type="text"
+            name="<?= e($addressPrefix) ?>_zip"
+            inputmode="numeric"
+            pattern="[0-9]{4}"
+            maxlength="4"
+            title="Enter exactly 4 digits."
+            value="<?= e($values[$addressPrefix . '_zip']) ?>"
+            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 4);"
+            <?= $addressRequired ? 'required' : '' ?>
+            <?= $copyCurrentAddress ? 'disabled' : '' ?>
+        >
     </label>
 </div>
