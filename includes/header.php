@@ -18,7 +18,8 @@ $isTeacher = $user && $roleName === 'Teacher';
 
 $currentPage = basename($_SERVER['PHP_SELF'] ?? '');
 $isFirstLoginPage = $currentPage === 'change_password.php' && !empty($user['must_change_password']);
-$showPortalNavigation = !$isFirstLoginPage && ($user || !in_array($currentPage, ['index.php', 'register.php', 'login.php'], true));
+$isPublicEntryPage = !$user && in_array($currentPage, ['index.php', 'register.php', 'login.php', 'announcements.php'], true);
+$showPortalNavigation = !$isFirstLoginPage && !$isPublicEntryPage;
 $isAccountPage = ($isRegistrar && $currentPage === 'student_profile.php') || ($isStudent && in_array(
     $currentPage,
     ['settings.php', 'profile.php', 'change_password.php'],
@@ -47,7 +48,7 @@ function header_link_active(string $page, array $pages): string
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/portal-workspace-polish.css?v=1" media="screen">
 </head>
 
-<body class="portal-layout <?= $showPortalNavigation ? 'portal-navigation' : '' ?> <?= $isStudent ? 'student-portal' : '' ?> <?= $isAdmin ? 'admin-portal' : '' ?> <?= $isRegistrar ? 'registrar-portal' : '' ?> <?= $isTeacher ? 'teacher-portal' : '' ?> <?= $user && $showPortalNavigation ? 'has-role-sidebar' : '' ?> <?= $isFirstLoginPage ? 'first-login-page' : '' ?> <?= $isAccountPage ? 'account-page' : '' ?> <?= (!$user && in_array($currentPage, ['index.php', 'register.php', 'login.php'], true)) ? 'public-auth-page' : '' ?>">
+<body class="portal-layout <?= $showPortalNavigation ? 'portal-navigation' : '' ?> <?= $isStudent ? 'student-portal' : '' ?> <?= $isAdmin ? 'admin-portal' : '' ?> <?= $isRegistrar ? 'registrar-portal' : '' ?> <?= $isTeacher ? 'teacher-portal' : '' ?> <?= $user && $showPortalNavigation ? 'has-role-sidebar' : '' ?> <?= $isFirstLoginPage ? 'first-login-page' : '' ?> <?= $isAccountPage ? 'account-page' : '' ?> <?= $isPublicEntryPage ? 'public-auth-page' : '' ?>">
 <a class="portal-skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
 
