@@ -226,9 +226,12 @@
 
     .public-auth-page .login-landing
         :is(.landing-announcement-card p, .landing-announcements-empty p, .landing-announcement-meta) {
-        max-width: 68ch;
         color: var(--public-secondary);
         overflow-wrap: anywhere;
+    }
+
+    .public-auth-page .login-landing .landing-announcements-empty p {
+        max-width: 68ch;
     }
 
     .public-auth-page .login-landing .landing-announcement-meta span {
@@ -315,8 +318,11 @@
 
     body.portal-layout:not(.has-role-sidebar)
         :is(.public-announcement-content, .public-announcement-meta, .public-announcements-empty) {
-        max-width: 68ch;
         color: var(--public-secondary);
+    }
+
+    body.portal-layout:not(.has-role-sidebar) .public-announcements-empty {
+        max-width: 68ch;
     }
 
     body.portal-layout:not(.has-role-sidebar)
