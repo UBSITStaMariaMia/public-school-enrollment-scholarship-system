@@ -1,3 +1,0 @@
-ALTER TABLE attendance_records
-    ADD COLUMN IF NOT EXISTS recorded_at DATETIME(6) DEFAULT NULL,
-    ADD COLUMN IF NOT EXISTS student_seen_at DATETIME(6) DEFAULT NULL;

@@ -1148,3 +1148,274 @@ COMMIT;
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+
+-- --------------------------------------------------------
+-- Consolidated portal migrations
+-- The base dump already includes the Continuing Student type, temporary
+-- password flag, teacher subject assignments, observed values and MAPEH grades.
+
+-- add_announcement_reads.sql
+CREATE TABLE IF NOT EXISTS announcement_reads (
+    user_id INT UNSIGNED NOT NULL,
+    announcement_id INT UNSIGNED NOT NULL,
+    seen_publish_date DATETIME NOT NULL,
+    PRIMARY KEY (user_id, announcement_id),
+    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
+    FOREIGN KEY (announcement_id) REFERENCES announcements (announcement_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- add_attendance_updates.sql
+ALTER TABLE attendance_records
+    ADD COLUMN IF NOT EXISTS recorded_at DATETIME(6) DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS student_seen_at DATETIME(6) DEFAULT NULL;
+
+-- add_application_followup.sql
+ALTER TABLE enrollment_documents
+    ADD COLUMN IF NOT EXISTS student_ready_for_review TINYINT(1) NOT NULL DEFAULT 0;
+
+ALTER TABLE scholarship_applications
+    ADD COLUMN IF NOT EXISTS student_message VARCHAR(500) DEFAULT NULL;
+
+-- add_registered_enrollment_grades.sql
+CREATE TABLE IF NOT EXISTS registered_enrollment_grades (
+    student_id INT UNSIGNED NOT NULL,
+    school_year_id INT UNSIGNED NOT NULL,
+    grade_level_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (student_id, school_year_id),
+    FOREIGN KEY (student_id) REFERENCES students (student_id) ON DELETE CASCADE,
+    FOREIGN KEY (school_year_id) REFERENCES school_years (school_year_id) ON DELETE CASCADE,
+    FOREIGN KEY (grade_level_id) REFERENCES grade_levels (grade_level_id)
+) ENGINE=InnoDB;
+
+-- add_student_dashboard_update_reads.sql
+CREATE TABLE IF NOT EXISTS student_dashboard_update_reads (
+    student_id INT UNSIGNED NOT NULL,
+    update_slot VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    seen_version CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    PRIMARY KEY (student_id, update_slot),
+    FOREIGN KEY (student_id) REFERENCES students (student_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- add_dated_account_numbers.sql
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS account_number VARCHAR(18) NULL,
+    ADD UNIQUE INDEX IF NOT EXISTS uq_users_account_number (account_number);
+
+CREATE TABLE IF NOT EXISTS account_number_sequences (
+    issued_on DATE NOT NULL PRIMARY KEY,
+    last_number INT UNSIGNED NOT NULL
+) ENGINE=InnoDB;
+
+-- add_junior_high_subjects.sql
+ALTER TABLE subjects ADD COLUMN IF NOT EXISTS is_core TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE student_subject_enrollments ADD COLUMN IF NOT EXISTS auto_assigned TINYINT(1) NOT NULL DEFAULT 0;
+
+INSERT INTO subjects (subject_code, subject_name, grade_level_id, is_core)
+SELECT CONCAT(area.code, gl.grade_level), CONCAT(area.name, ' ', gl.grade_level), gl.grade_level_id, 1
+FROM grade_levels gl
+CROSS JOIN (
+    SELECT 'FIL' AS code, 'Filipino' AS name
+    UNION ALL SELECT 'ENG', 'English'
+    UNION ALL SELECT 'MATH', 'Mathematics'
+    UNION ALL SELECT 'SCI', 'Science'
+    UNION ALL SELECT 'AP', 'Araling Panlipunan'
+    UNION ALL SELECT 'ESP', 'Values Education'
+    UNION ALL SELECT 'TLE', 'Technology and Livelihood Education'
+    UNION ALL SELECT 'MAPEH', 'MAPEH'
+) area
+WHERE gl.grade_level BETWEEN 7 AND 10
+ON DUPLICATE KEY UPDATE is_core = IF(subjects.grade_level_id = VALUES(grade_level_id), 1, subjects.is_core);
+
+INSERT INTO student_subject_enrollments
+    (student_id, subject_id, school_year_id, enrollment_status, auto_assigned)
+SELECT DISTINCT roster.student_id, sub.subject_id, roster.school_year_id, 'Enrolled', 1
+FROM (
+    SELECT ea.student_id, ea.assigned_section_id AS section_id, ea.school_year_id
+    FROM enrollment_applications ea
+    WHERE ea.application_status = 'Approved' AND ea.assigned_section_id IS NOT NULL
+    UNION
+    SELECT st.student_id, sec.section_id, sec.school_year_id
+    FROM students st
+    JOIN sections sec ON sec.section_id = st.current_section_id
+    WHERE NOT EXISTS (
+        SELECT 1 FROM enrollment_applications ea
+        WHERE ea.student_id = st.student_id AND ea.school_year_id = sec.school_year_id
+          AND ea.application_status = 'Approved' AND ea.assigned_section_id IS NOT NULL
+    )
+) roster
+JOIN sections sec ON sec.section_id = roster.section_id AND sec.school_year_id = roster.school_year_id
+JOIN school_years sy ON sy.school_year_id = sec.school_year_id AND sy.status = 'Active'
+JOIN subjects sub ON sub.grade_level_id = sec.grade_level_id AND sub.is_core = 1
+ON DUPLICATE KEY UPDATE auto_assigned = student_subject_enrollments.auto_assigned;
+
+-- add_student_record_workflows.sql
+ALTER TABLE students ADD COLUMN IF NOT EXISTS archived_at DATETIME NULL;
+
+CREATE TABLE IF NOT EXISTS student_profile_corrections (
+    correction_id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    student_id INT UNSIGNED NOT NULL,
+    request_text VARCHAR(1000) NOT NULL,
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at DATETIME NULL,
+    resolved_by INT UNSIGNED NULL,
+    resolution_note VARCHAR(1000) NULL,
+    INDEX idx_student_profile_corrections_history (student_id, resolved_at),
+    FOREIGN KEY (student_id) REFERENCES students (student_id) ON DELETE CASCADE,
+    FOREIGN KEY (resolved_by) REFERENCES users (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- --------------------------------------------------------
+-- Account-number backfill and local demo data for a fresh import.
+-- Demo accounts require a password change on first sign-in.
+START TRANSACTION;
+
+UPDATE users SET account_number = '20261117001' WHERE user_id = 1 AND account_number IS NULL;
+UPDATE users SET account_number = '20261118001' WHERE user_id = 2 AND account_number IS NULL;
+UPDATE users SET account_number = '20261118002' WHERE user_id = 3 AND account_number IS NULL;
+UPDATE users SET account_number = '20261120001' WHERE user_id = 4 AND account_number IS NULL;
+UPDATE users SET account_number = '20261122001' WHERE user_id = 5 AND account_number IS NULL;
+UPDATE users SET account_number = '20261122002' WHERE user_id = 6 AND account_number IS NULL;
+UPDATE users SET account_number = '20261122003' WHERE user_id = 7 AND account_number IS NULL;
+
+UPDATE staff_profiles sp
+JOIN users u ON u.user_id = sp.user_id
+SET sp.employee_id = u.account_number
+WHERE sp.employee_id <> u.account_number;
+
+INSERT INTO `account_number_sequences` (`issued_on`, `last_number`) VALUES
+('2026-11-17', 1),
+('2026-11-18', 2),
+('2026-11-20', 1),
+('2026-11-22', 3),
+('2026-12-10', 9);
+
+INSERT INTO `users` (`user_id`, `role_id`, `username`, `email`, `password_hash`, `must_change_password`, `account_status`, `created_at`, `updated_at`, `account_number`) VALUES
+(8, 6, 'demo_approved_scholar', 'demo_approved_scholar@example.test', '$2y$10$4ffvFNJRj4GbzgRWvwhAFOTXeT4G5wGvkLFdBT/o484K4j2KdAtxq', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210001'),
+(9, 6, 'demo_enrolled', 'demo_enrolled@example.test', '$2y$10$/3VkVP.HMXEP8m6ZqSRHI.qQTbWmF4qJYoRzxG3pC5zDhL2GXjtoy', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210002'),
+(10, 6, 'demo_pending', 'demo_pending@example.test', '$2y$10$DchNSWPavVSHC8snIAGEJuOcul8jK7MDTau9fKKNdLaEN3JrtmimG', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210003'),
+(11, 6, 'demo_incomplete', 'demo_incomplete@example.test', '$2y$10$uuFn/3XHjiLn.YYcFG7ELe/o1gaycoxEacTbg0JyPYMAsYNDQ23FG', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210004'),
+(12, 6, 'demo_no_application', 'demo_no_application@example.test', '$2y$10$fsopXt5l8KbdeebkeUAVVuzRLDjXca5FVGrVmDFBrs/wXyuTplxBS', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210005'),
+(13, 6, 'demo_sports', 'demo_sports@example.test', '$2y$10$k9c5/jDN7l/5c.zYC1x16eps9bZYVvbMIgxYnMGV7U9CNIslNkgda', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210006'),
+(14, 6, 'demo_foreign_language', 'demo_foreign_language@example.test', '$2y$10$9VkIFP1GeZneAdqLybHOl.3PEVOaF4Jh2cWk3Pulr1TPqPTRVvDVq', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210007'),
+(15, 6, 'demo_journalism', 'demo_journalism@example.test', '$2y$10$72aeigvltTEBBuSiMDakge1Hih1GlZ8Br8l7NXNfBlIVICDWzbYjC', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210008'),
+(16, 3, 'ramos_e', 'elena.ramos@demo.example.test', '$2y$10$jZLPjSOS4OTBsirVKtXVZOPgQaJyyoN/nL9L5Nr2mB14/BcmN9nzm', 1, 'Active', '2026-12-10 08:07:47', NULL, '20261210009');
+
+INSERT INTO `students` (`student_id`, `user_id`, `lrn`, `first_name`, `middle_name`, `last_name`, `birth_date`, `birthplace`, `sex`, `civil_status`, `nationality`, `religion`, `indigenous_people_status`, `indigenous_people_group`, `is_pwd`, `disability_details`, `contact_number`, `current_address`, `permanent_address`, `current_grade_level_id`, `current_section_id`, `readmission_status`, `created_at`, `updated_at`, `archived_at`) VALUES
+(4, 8, '990000000001', 'Juan', NULL, 'Luna', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 11, 'Eligible', '2026-12-10 08:07:47', NULL, NULL),
+(5, 9, '990000000002', 'Ana', NULL, 'Reyes', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 11, 'Eligible', '2026-12-10 08:07:47', NULL, NULL),
+(6, 10, '990000000003', 'Miguel', NULL, 'Santos', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Eligible', '2026-12-10 08:07:47', NULL, NULL),
+(7, 11, '990000000004', 'Sofia', NULL, 'Cruz', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Eligible', '2026-12-10 08:07:47', NULL, NULL),
+(8, 12, '990000000005', 'Gabriel', NULL, 'Ramos', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Eligible', '2026-12-10 08:07:47', NULL, NULL),
+(9, 13, '990000000006', 'Elena', NULL, 'Garcia', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, 8, 'Eligible', '2026-12-10 08:07:47', NULL, NULL),
+(10, 14, '990000000007', 'Marco', NULL, 'Rivera', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 3, 1, 'Eligible', '2026-12-10 08:07:47', NULL, NULL),
+(11, 15, '990000000008', 'Isabel', NULL, 'Flores', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 4, 2, 'Eligible', '2026-12-10 08:07:47', NULL, NULL);
+
+INSERT INTO `enrollment_applications` (`application_id`, `student_id`, `school_year_id`, `lrn`, `enrollment_type`, `requested_grade_level_id`, `assigned_section_id`, `application_status`, `remarks`, `submitted_at`, `updated_at`, `reviewed_by`, `reviewed_at`) VALUES
+(3, 4, 1, '990000000001', 'Incoming Grade 7', 1, 11, 'Approved', NULL, '2026-12-10 08:07:47', NULL, NULL, '2026-12-10 16:07:47'),
+(4, 5, 1, '990000000002', 'Incoming Grade 7', 1, 11, 'Approved', NULL, '2026-12-10 08:07:47', NULL, NULL, '2026-12-10 16:07:47'),
+(5, 6, 1, '990000000003', 'Incoming Grade 7', 1, NULL, 'Pending Review', NULL, '2026-12-10 08:07:47', NULL, NULL, NULL),
+(6, 7, 1, '990000000004', 'Incoming Grade 7', 1, NULL, 'Incomplete Requirements', 'Demo: Please submit your School Form 9 (report card).', '2026-12-10 08:07:47', NULL, NULL, '2026-12-10 16:07:47'),
+(7, 9, 1, '990000000006', 'Transferee', 2, 8, 'Approved', NULL, '2026-12-10 08:07:47', NULL, NULL, '2026-12-10 16:07:47'),
+(8, 10, 1, '990000000007', 'Transferee', 3, 1, 'Approved', NULL, '2026-12-10 08:07:47', NULL, NULL, '2026-12-10 16:07:47'),
+(9, 11, 1, '990000000008', 'Transferee', 4, 2, 'Approved', NULL, '2026-12-10 08:07:47', NULL, NULL, '2026-12-10 16:07:47');
+
+INSERT INTO `enrollment_documents` (`document_id`, `application_id`, `document_type`, `file_path`, `verification_status`, `remarks`, `uploaded_at`, `student_ready_for_review`) VALUES
+(4, 3, 'PSA Birth Certificate', NULL, 'Accepted', NULL, NULL, 0),
+(5, 3, 'Old School Card (before moving up)', NULL, 'Accepted', NULL, NULL, 0),
+(6, 4, 'PSA Birth Certificate', NULL, 'Accepted', NULL, NULL, 0),
+(7, 4, 'Old School Card (before moving up)', NULL, 'Accepted', NULL, NULL, 0),
+(8, 5, 'PSA Birth Certificate', NULL, 'Not Submitted', NULL, NULL, 0),
+(9, 5, 'Old School Card (before moving up)', NULL, 'Not Submitted', NULL, NULL, 0),
+(10, 6, 'PSA Birth Certificate', NULL, 'Accepted', NULL, NULL, 0),
+(11, 6, 'Old School Card (before moving up)', NULL, 'Not Submitted', 'Demo: Report card still required.', NULL, 0),
+(12, 7, 'PSA Birth Certificate', NULL, 'Accepted', NULL, NULL, 0),
+(13, 7, 'Old School Card (before moving up)', NULL, 'Accepted', NULL, NULL, 0),
+(14, 8, 'PSA Birth Certificate', NULL, 'Accepted', NULL, NULL, 0),
+(15, 8, 'Old School Card (before moving up)', NULL, 'Accepted', NULL, NULL, 0),
+(16, 9, 'PSA Birth Certificate', NULL, 'Accepted', NULL, NULL, 0),
+(17, 9, 'Old School Card (before moving up)', NULL, 'Accepted', NULL, NULL, 0);
+
+INSERT INTO `scholarship_applications` (`scholarship_application_id`, `student_id`, `program_id`, `school_year_id`, `application_status`, `remarks`, `application_date`, `screening_date`, `screening_time`, `screening_venue`, `screening_attendance`, `reviewed_by`, `reviewed_at`, `student_message`) VALUES
+(4, 4, 2, 1, 'Approved', 'Demo: Application approved after screening.', '2026-12-10 08:07:47', '2026-12-10', '09:00:00', 'Main Building', 'Present', NULL, '2026-12-10 16:07:47', NULL),
+(5, 5, 4, 1, 'Pending Review', NULL, '2026-12-10 08:07:47', NULL, NULL, NULL, 'Pending', NULL, NULL, NULL),
+(6, 6, 3, 1, 'For Screening', NULL, '2026-12-10 08:07:47', DATE_ADD(DATE(UTC_TIMESTAMP() + INTERVAL 8 HOUR), INTERVAL 7 DAY), '09:00:00', 'Main Building', 'Pending', NULL, '2026-12-10 16:07:47', NULL),
+(7, 9, 1, 1, 'Approved', 'Demo: Application approved after screening.', '2026-12-10 08:07:47', '2026-12-10', '09:00:00', 'Main Building', 'Present', NULL, '2026-12-10 16:07:47', NULL),
+(8, 10, 4, 1, 'Approved', 'Demo: Application approved after screening.', '2026-12-10 08:07:47', '2026-12-10', '09:00:00', 'Main Building', 'Present', NULL, '2026-12-10 16:07:47', NULL),
+(9, 11, 3, 1, 'Approved', 'Demo: Application approved after screening.', '2026-12-10 08:07:47', '2026-12-10', '09:00:00', 'Main Building', 'Present', NULL, '2026-12-10 16:07:47', NULL);
+
+INSERT INTO `staff_profiles` (`staff_profile_id`, `user_id`, `employee_id`, `first_name`, `middle_name`, `last_name`, `birth_date`, `contact_number`, `address`, `position_title`, `department`, `employment_type`, `hire_date`, `employment_status`, `created_at`, `updated_at`) VALUES
+(2, 16, '20261210009', 'Elena', NULL, 'Ramos', NULL, NULL, NULL, 'Teacher', NULL, NULL, NULL, 'Active', '2026-12-10 08:07:47', '2026-12-10 08:07:47');
+
+INSERT INTO `teacher_section_assignments` (`assignment_id`, `teacher_user_id`, `section_id`, `school_year_id`, `assigned_by`, `assigned_at`) VALUES
+(3, 16, 8, 1, NULL, '2026-12-10 08:07:47'),
+(4, 16, 11, 1, NULL, '2026-12-10 08:07:47');
+
+INSERT INTO `student_subject_enrollments` (`subject_enrollment_id`, `student_id`, `subject_id`, `school_year_id`, `enrollment_status`, `assigned_by`, `assigned_at`, `auto_assigned`) VALUES
+(10, 4, 10, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(11, 4, 13, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(12, 4, 16, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(13, 4, 19, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(14, 4, 22, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(15, 4, 25, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(16, 4, 28, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(17, 4, 31, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(25, 5, 10, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(26, 5, 13, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(27, 5, 16, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(28, 5, 19, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(29, 5, 22, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(30, 5, 25, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(31, 5, 28, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(32, 5, 31, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(40, 9, 11, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(41, 9, 14, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(42, 9, 17, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(43, 9, 20, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(44, 9, 23, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(45, 9, 26, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(46, 9, 29, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(47, 9, 32, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(55, 10, 1, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(56, 10, 2, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(57, 10, 3, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(58, 10, 4, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(59, 10, 5, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(60, 10, 6, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(61, 10, 7, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(62, 10, 8, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(70, 11, 9, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(71, 11, 12, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(72, 11, 15, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(73, 11, 18, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(74, 11, 21, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(75, 11, 24, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(76, 11, 27, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1),
+(77, 11, 30, 1, 'Enrolled', NULL, '2026-12-10 08:07:47', 1);
+
+INSERT INTO `academic_records` (`record_id`, `student_id`, `subject_id`, `school_year_id`, `grading_period`, `grade`, `remarks`, `recorded_by`, `recorded_at`) VALUES
+(40, 4, 22, 1, 'Term 1', '92.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(41, 4, 22, 1, 'Term 2', '93.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(42, 4, 13, 1, 'Term 1', '91.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(43, 4, 13, 1, 'Term 2', '93.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(44, 4, 25, 1, 'Term 1', '94.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(45, 4, 25, 1, 'Term 2', '95.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(46, 4, 10, 1, 'Term 1', '90.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(47, 4, 10, 1, 'Term 2', '92.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(48, 4, 31, 1, 'Term 1', '92.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(49, 4, 31, 1, 'Term 2', '96.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(50, 4, 16, 1, 'Term 1', '87.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(51, 4, 16, 1, 'Term 2', '89.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(52, 4, 19, 1, 'Term 1', '90.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(53, 4, 19, 1, 'Term 2', '91.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(54, 4, 28, 1, 'Term 1', '93.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47'),
+(55, 4, 28, 1, 'Term 2', '94.00', 'Demo data for Juan Luna', NULL, '2026-12-10 08:07:47');
+
+INSERT INTO `mapeh_component_grades` (`student_id`, `subject_id`, `school_year_id`, `grading_period`, `component`, `grade`) VALUES
+(4, 31, 1, 'Term 1', 'music_arts', '91.00'),
+(4, 31, 1, 'Term 1', 'pe_health', '92.00');
+
+INSERT INTO `attendance_records` (`attendance_id`, `student_id`, `subject_id`, `attendance_date`, `attendance_status`, `remarks`, `recorded_by`, `recorded_at`, `student_seen_at`) VALUES
+(9, 4, 22, '2026-12-06', 'Present', NULL, 16, NULL, NULL),
+(10, 5, 22, '2026-12-06', 'Present', NULL, 16, NULL, NULL);
+
+COMMIT;
